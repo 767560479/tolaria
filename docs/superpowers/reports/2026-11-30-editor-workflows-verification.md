@@ -1,8 +1,8 @@
 # 编辑器优化本地验收与发布状态
 
-日期：2026-11-30（Asia/Shanghai）。工作分支：`alpha`。起始及当前提交：`0b34df2f66cf1ca8c096855aaf88a15ba71e3306`。
+日期：2026-11-30（Asia/Shanghai）。工作分支：`alpha`。本地验收基线提交：`0b34df2f66cf1ca8c096855aaf88a15ba71e3306`。
 
-本次九项编辑器优化已在本地实现。尚未提交、推送、合并、创建发布标签或触发 Windows 安装包发布。CodeScene 的临时豁免仅适用于本地实现和测试，不适用于提交或推送。
+本次九项编辑器优化已在本地实现。下表记录推送前的本地验收结果，后续提交、发布及修复事件见末尾补记。CodeScene 初始豁免仅限本地；用户随后明确将其扩大到本次 Alpha 提交与发布，未取得的检查结果仍不标为通过。
 
 ## 实现范围
 
@@ -72,3 +72,11 @@ Codacy 覆盖限制：浏览器测试命中仓库 `.semgrepignore` 的日志提�
 原始错误位于测试 HTTP 服务的 `read_line`：Windows 返回 `WouldBlock (10035)`，服务线程 panic 后再由测试 `join().unwrap()` 冒泡。监听器为避免等待连接挂死而使用非阻塞模式；接收到的连接需要显式恢复阻塞读取。修复仅在共享测试服务的 accept 后增加 `stream.set_nonblocking(false)`，保留现有 5 秒读取超时及全部四个协议回归，不改变应用模型请求逻辑或发布门禁。
 
 修改前后 Opengrep、Trivy 均零发现，无解析执行通知；rustfmt 与暂存差异检查通过。本机没有 MSVC linker，不能伪称本地 Rust 回归通过；已失败的 Windows 原生作业提供 RED 证据，修复后的 GREEN 及安装包结果由下一次 Actions 验证。CodeScene 沿用用户对本次 Alpha 提交发布的明确豁免。
+
+## 原生协议通过与发布标签来源修复
+
+修复提交 `956c0bc0` 已推送，Windows 作业 `46415551626` 的 AI 协议目标通过，NSIS 构建及上传成功。最终核对发现 `alpha-v2026.11.30-alpha.0001` 标签实际指向 `main` 的 `b4c18539`，并非构建提交 `956c0bc0`。该标签元数据不作为本次最终交付认证。
+
+发布步骤未提供 `target_commitish`，创建标签时采用了默认分支。现已显式绑定 `${{ github.sha }}`，新增两项 Node 回归（观察到 2 项 RED 后修复至 2 项 GREEN），并将回归守卫接入打包流水线。不会移动既有标签；后续使用新 Alpha 序号，发布后再比较远端标签 SHA 与流水线提交。
+
+修改该工作流前的 Codacy 发现为两处第三方 Action 未固定版本。已将 Rust toolchain 与 Rust cache 固定到各自官方 ref 的完整提交 SHA，保留 stable 工具链与 v2 cache 行为。Opengrep 发现 2→0；新回归脚本零发现；两文件逐项 Trivy 均零发现。原有 3 条 PowerShell 片段被 Bash 规则部分解析的通知保持一致，未抑制规则或声称完整解析。ESLint、Node 回归及差异检查通过。本项无 UI 文案变化，无需本地化；PostHog 不增加事件，因为仅修复 CI 标签来源及回归守卫。
