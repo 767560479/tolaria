@@ -64,3 +64,11 @@ Codacy 覆盖限制：浏览器测试命中仓库 `.semgrepignore` 的日志提�
 ## 本次 CodeScene 发布豁免
 
 2026-11-30，用户在明确说明仓库 CodeScene 前置要求及当前工具/凭据不可用后，选择“本次豁免 CodeScene”。豁免范围现已扩展到本次 Alpha 提交与发布，不再仅限本地实现。未获得的 CodeScene 分数、safeguard 或 change-set verdict 仍不得标为通过；不降低阈值，不修改 Git 配置或钩子，不跳过其他检查。上文 CodeScene 阻塞记录描述的是取得本次明确授权之前的状态。
+
+## 首次发布失败与 Windows 协议测试修复
+
+`9200a779` 已正常提交并推送到 `alpha`。现有 fork pre-push 钩子按其原有策略将重型检查交给 Actions，未修改或绕过钩子。Windows 发布作业 `46402659184` 在 AI 协议回归中得到 2 通过、2 失败，未进入安装包构建。
+
+原始错误位于测试 HTTP 服务的 `read_line`：Windows 返回 `WouldBlock (10035)`，服务线程 panic 后再由测试 `join().unwrap()` 冒泡。监听器为避免等待连接挂死而使用非阻塞模式；接收到的连接需要显式恢复阻塞读取。修复仅在共享测试服务的 accept 后增加 `stream.set_nonblocking(false)`，保留现有 5 秒读取超时及全部四个协议回归，不改变应用模型请求逻辑或发布门禁。
+
+修改前后 Opengrep、Trivy 均零发现，无解析执行通知；rustfmt 与暂存差异检查通过。本机没有 MSVC linker，不能伪称本地 Rust 回归通过；已失败的 Windows 原生作业提供 RED 证据，修复后的 GREEN 及安装包结果由下一次 Actions 验证。CodeScene 沿用用户对本次 Alpha 提交发布的明确豁免。
