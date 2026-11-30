@@ -1,3 +1,4 @@
+import { clearPasteAdjustment, pasteAdjustmentState, subscribePasteAdjustment } from './richEditorPasteAdjustment'
 import { ArrowSquareOut as ExternalLink, Copy } from '@phosphor-icons/react'
 import { Component, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
@@ -1017,12 +1018,14 @@ function useSuggestionMenuItems(options: {
 }
 
 type EditorInteractionControllersProps = ReturnType<typeof useSuggestionMenuItems> & {
+  notePath?: string
   locale: AppLocale
   runEditorAction: (action: SuggestionAction) => void
   vaultPath?: string
 }
 
 function EditorInteractionControllers({
+  notePath,
   getAtWikilinkItems,
   getEmojiItems,
   getSlashMenuItems,
@@ -1040,6 +1043,7 @@ function EditorInteractionControllers({
       <TolariaCollapsedHeadingsController />
       <SideMenuController sideMenu={sideMenu} />
       <TolariaFormattingToolbarController
+        notePath={notePath} vaultPath={vaultPath} locale={locale}
         formattingToolbar={(props) => (
           <TolariaFormattingToolbar {...props} locale={locale} vaultPath={vaultPath} />
         )}
@@ -1207,6 +1211,13 @@ export function SingleEditorView({ currentContent = '', editor, entries, onNavig
   editable?: boolean
   locale?: AppLocale
 }) {
+  const [pasteAdjustment, setPasteAdjustment] = useState(() => pasteAdjustmentState(editor))
+  const pasteTranslator = useMemo(() => createTranslator(locale), [locale])
+  useEffect(() => subscribePasteAdjustment(editor, () => setPasteAdjustment(pasteAdjustmentState(editor))), [editor])
+  useEffect(() => {
+    clearPasteAdjustment(editor)
+    return () => clearPasteAdjustment(editor)
+  }, [editor, sourceEntry?.path, editable])
   const { cssVars } = useEditorTheme()
   const themeMode = useDocumentThemeMode()
   const previousThemeModeRef = useRef(themeMode)
@@ -1328,6 +1339,16 @@ export function SingleEditorView({ currentContent = '', editor, entries, onNavig
       onMouseMove={handleCodeBlockCopyMouseMove}
       onPasteCapture={handlePasteCapture}
     >
+      {pasteAdjustment && editable && (
+        <div role="toolbar" aria-label={pasteTranslator('editor.paste.adjust')}>
+          {(['structure', 'plain', 'markdown'] as const).map(mode => (
+            <Button key={mode} size="sm" variant="ghost" onClick={() => pasteAdjustment.adjust(mode)}>
+              {pasteTranslator(`editor.paste.${mode}`)}
+            </Button>
+          ))}
+          {pasteAdjustment.retry && <Button size="sm" variant="ghost" onClick={() => { void pasteAdjustment.retry?.() }}>{pasteTranslator('editor.paste.retry')}</Button>}
+        </div>
+      )}
       {isDragOver && (
         <div className="editor__drop-overlay">
           <div className="editor__drop-overlay-label">Drop image here</div>
@@ -1358,6 +1379,7 @@ export function SingleEditorView({ currentContent = '', editor, entries, onNavig
               sideMenu={false}
             >
               <EditorInteractionControllers
+                notePath={sourceEntry?.path}
                 {...suggestionMenuItems}
                 locale={locale}
                 runEditorAction={runEditorAction}

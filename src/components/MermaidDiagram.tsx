@@ -11,13 +11,17 @@ import {
 import { APP_COMMAND_EVENT_NAME, APP_COMMAND_IDS } from '../hooks/appCommandDispatcher'
 import { translate } from '../lib/i18n'
 import { trackEvent } from '../lib/telemetry'
+import { useAppLocale } from '../hooks/useAppPreferences'
 import { SafeSvgDiv } from './SafeMarkup'
+import { normalizeTimelinePeriodLabelsForRender } from '../utils/mermaidSource'
 
 type MermaidApi = typeof import('mermaid')['default']
 
 interface MermaidDiagramProps {
   diagram: string
   source: string
+  onEditSource?: () => void
+  hideSourceAction?: boolean
 }
 
 interface MermaidSvgViewportProps {
@@ -35,10 +39,6 @@ interface RenderState {
 
 let initialized = false
 let renderQueue = Promise.resolve()
-
-const TIMELINE_HEADER_PATTERN = /^\s*timeline(?:\s+(?:LR|TD))?\b/iu
-const TIMELINE_PERIOD_DELIMITER_PATTERN = /^(\s*)(.*?)(:\s+.*)$/u
-const TIMELINE_NON_PERIOD_LINE_PATTERN = /^\s*(?:$|%%|#|title\b|section\b|accTitle\s*:|accDescr\s*:|accDescr\s*\{|\})/iu
 
 const MERMAID_RENDER_HOST_STYLE = [
   'position:absolute',
@@ -69,34 +69,6 @@ function initializeMermaid(mermaid: MermaidApi) {
     },
   })
   initialized = true
-}
-
-function isTimelineDiagram(diagram: string): boolean {
-  const firstStatement = diagram
-    .split(/\r?\n/u)
-    .map(line => line.trim())
-    .find(line => line.length > 0 && !line.startsWith('%%'))
-
-  return typeof firstStatement === 'string' && TIMELINE_HEADER_PATTERN.test(firstStatement)
-}
-
-function encodeTimelinePeriodLabelColons(line: string): string {
-  if (TIMELINE_NON_PERIOD_LINE_PATTERN.test(line)) return line
-
-  const match = TIMELINE_PERIOD_DELIMITER_PATTERN.exec(line)
-  if (!match) return line
-
-  const [, indent, periodLabel, rest] = match
-  if (!periodLabel.trim().includes(':')) return line
-
-  // Mermaid timeline uses ":" as a field separator, so clock labels need entity colons for rendering.
-  return `${indent}${periodLabel.replaceAll(':', '&#58;')}${rest}`
-}
-
-function normalizeTimelinePeriodLabelsForRender(diagram: string): string {
-  if (!isTimelineDiagram(diagram)) return diagram
-
-  return diagram.split('\n').map(encodeTimelinePeriodLabelColons).join('\n')
 }
 
 function appendMermaidRenderHost(): HTMLDivElement {
@@ -190,16 +162,18 @@ function openRawEditorForMermaidSource(event: SyntheticEvent): void {
   }))
 }
 
-function MermaidRawEditorButton() {
+function MermaidRawEditorButton({ onEditSource }: { onEditSource?: () => void }) {
+  const locale = useAppLocale()
+  const label = onEditSource ? translate(locale, 'editor.sourceBlock.edit') : OPEN_RAW_EDITOR_LABEL
   return (
     <Button
-      aria-label={OPEN_RAW_EDITOR_LABEL}
+      aria-label={label}
       className="mermaid-diagram__edit-button"
       contentEditable={false}
-      onClick={openRawEditorForMermaidSource}
+      onClick={onEditSource ? event => { event.preventDefault(); event.stopPropagation(); onEditSource() } : openRawEditorForMermaidSource}
       onMouseDown={stopMermaidViewportEvent}
       size="icon-sm"
-      title={OPEN_RAW_EDITOR_LABEL}
+      title={label}
       type="button"
       variant="outline"
     >
@@ -243,7 +217,7 @@ function MermaidSourceFallback({ source }: { source: string }) {
   return <pre role="img" aria-label="Mermaid source"><code>{source}</code></pre>
 }
 
-export function MermaidDiagram({ diagram, source }: MermaidDiagramProps) {
+export function MermaidDiagram({ diagram, source, onEditSource, hideSourceAction = false }: MermaidDiagramProps) {
   const reactId = useId()
   const renderId = useMemo(() => renderIdFromReactId(reactId), [reactId])
   const [state, setState] = useState<RenderState>({ diagram: '', svg: '', error: false })
@@ -267,7 +241,7 @@ export function MermaidDiagram({ diagram, source }: MermaidDiagramProps) {
   if (!diagram.trim() || currentState.error) {
     return (
       <figure className="mermaid-diagram mermaid-diagram--error" data-testid="mermaid-diagram-error">
-        <MermaidRawEditorButton />
+        {!hideSourceAction && <MermaidRawEditorButton onEditSource={onEditSource} />}
         <figcaption>Mermaid diagram unavailable</figcaption>
         <MermaidSourceFallback source={source} />
       </figure>
@@ -276,7 +250,7 @@ export function MermaidDiagram({ diagram, source }: MermaidDiagramProps) {
 
   return (
     <figure className="mermaid-diagram" data-testid="mermaid-diagram">
-      <MermaidRawEditorButton />
+      {!hideSourceAction && <MermaidRawEditorButton onEditSource={onEditSource} />}
       <MermaidLightbox svg={currentState.svg} />
       <MermaidSvgViewport
         ariaLabel="Mermaid diagram"

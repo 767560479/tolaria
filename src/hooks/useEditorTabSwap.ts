@@ -140,8 +140,8 @@ function signalEditorTabSwapped(path: string): void {
   finishNoteOpenTrace(path)
 }
 
-function readEditorScrollTop(): number {
-  const scrollEl = document.querySelector(EDITOR_CONTAINER_SELECTOR)
+function readEditorScrollTop(editor: ReturnType<typeof useCreateBlockNote>): number {
+  const scrollEl = editor.domElement?.closest(EDITOR_CONTAINER_SELECTOR)
   return scrollEl?.scrollTop ?? 0
 }
 
@@ -316,7 +316,7 @@ function useEditorChangeHandler(options: {
     pendingLocalContentRef.current = { path, content: next.content }
     cacheResolvedEditorState(tabCacheRef.current, path, {
       blocks: next.blocks,
-      scrollTop: readEditorScrollTop(),
+      scrollTop: readEditorScrollTop(editor),
       sourceContent: next.content,
     }, vaultPathRef.current)
     onContentChangeRef.current?.(path, next.content)
@@ -339,7 +339,7 @@ function cachePreviousTabOnPathChange(options: {
   if (!notePathsMatch(editorContentPathRef.current, prevPath)) return
   cacheEditorState(cache, prevPath, {
     blocks: editor.document,
-    scrollTop: readEditorScrollTop(),
+    scrollTop: readEditorScrollTop(editor),
     sourceContent: previousTab.content,
   })
 }
@@ -652,7 +652,7 @@ function cacheStableActivePath(options: {
   editorContentPathRef.current = activeTabPath
   cacheEditorState(cache, activeTabPath, {
     blocks: editor.document,
-    scrollTop: readEditorScrollTop(),
+    scrollTop: readEditorScrollTop(editor),
     sourceContent: activeTab.content,
   })
 }
@@ -688,13 +688,15 @@ function preserveUntitledRenameState(options: {
     editorMountedRef,
     editorContentPathRef,
   })
-  requestNextFrame(() => signalEditorTabSwapped(activeTabPath))
+  requestNextFrame(() => {
+    if (editorMountedRef.current && notePathsMatch(editorContentPathRef.current, activeTabPath)) signalEditorTabSwapped(activeTabPath)
+  })
   return true
 }
 
-function signalTabSwap(options: { path: string }) {
+function signalTabSwap(options: { path: string; shouldAbort?: () => boolean }) {
   const { path } = options
-  requestNextFrame(() => signalEditorTabSwapped(path))
+  requestNextFrame(() => { if (!options.shouldAbort?.()) signalEditorTabSwapped(path) })
 }
 
 function requestNextFrame(callback: FrameRequestCallback): void {
@@ -744,6 +746,7 @@ function applyBlankTabState(options: {
   editor: ReturnType<typeof useCreateBlockNote>
   suppressChangeRef: MutableRefObject<boolean>
   editorContentPathRef: EditorContentPathRef
+  shouldAbort?: () => boolean
 }): boolean {
   const {
     cache,
@@ -759,11 +762,11 @@ function applyBlankTabState(options: {
     scrollTop: 0,
     sourceContent: content,
   })
-  if (!applyBlankStateToEditor({ editor, suppressChangeRef, editorContentPathRef, targetPath })) {
+  if (!applyBlankStateToEditor({ editor, suppressChangeRef, editorContentPathRef, targetPath, shouldAbort: options.shouldAbort })) {
     return false
   }
 
-  signalTabSwap({ path: targetPath })
+  signalTabSwap({ path: targetPath, shouldAbort: options.shouldAbort })
   return true
 }
 
@@ -814,8 +817,9 @@ function scheduleEmptyHeadingSwap(options: {
         return
       }
       cacheParsedEditorState(targetPath, { blocks, scrollTop: 0, sourceContent: content }, vaultPath)
-      if (!applyBlocksToEditor({ editor, blocks, scrollTop: 0, suppressChangeRef, editorContentPathRef, targetPath })) return
-      signalTabSwap({ path: targetPath })
+      const shouldAbort = () => shouldAbortSwap({ prevActivePathRef, suppressChangeRef, swapSeqRef, tabsRef, token })
+      if (!applyBlocksToEditor({ editor, blocks, scrollTop: 0, suppressChangeRef, editorContentPathRef, targetPath, shouldAbort })) return
+      signalTabSwap({ path: targetPath, shouldAbort })
     })
     .catch((err: unknown) => {
       if (swapSeqRef.current === token.seq) suppressChangeRef.current = false
@@ -858,13 +862,15 @@ function scheduleTabSwap(options: {
   } = options
 
   const token = createSwapToken(swapSeqRef, targetPath, activeTab.content)
+  const shouldAbort = () => shouldAbortSwap({ prevActivePathRef, suppressChangeRef, swapSeqRef, tabsRef, token })
   suppressChangeRef.current = true
 
   const doSwap = () => {
     if (shouldAbortSwap({ prevActivePathRef, suppressChangeRef, swapSeqRef, tabsRef, token })) return
     if (clearStaleSwap({ targetPath, prevActivePathRef, suppressChangeRef })) return
     rawSwapPendingRef.current = false
-    if (clearDomSelection) clearEditorDomSelection()
+    const container = editor.domElement?.closest(EDITOR_CONTAINER_SELECTOR)
+    if (clearDomSelection && container) clearEditorDomSelection(container)
 
     if (isBlankBodyContent({ content: activeTab.content })) {
       applyBlankTabState({
@@ -874,6 +880,7 @@ function scheduleTabSwap(options: {
         editor,
         suppressChangeRef,
         editorContentPathRef,
+        shouldAbort,
       })
       return
     }
@@ -1181,7 +1188,7 @@ export function useEditorTabSwap({ tabs, activeTabPath, editor, onContentChange,
   const pendingLocalContentRef = useRef<PendingLocalContent | null>(null)
   const prevActivePathRef = useRef<string | null>(null)
   const activeTabPathLatestRef = useLatestRef(activeTabPath)
-  const editorContentSignal = useEditorContentPathSignal()
+  const editorContentSignal = useEditorContentPathSignal(activeTabPath)
   const editorContentPathRef = useRef<string | null>(null)
   const editorMountedRef = useRef(false)
   const pendingSwapRef = useRef<(() => void) | null>(null)
@@ -1206,7 +1213,7 @@ export function useEditorTabSwap({ tabs, activeTabPath, editor, onContentChange,
   })
   const { foregroundWorkAtRef, handleForegroundEditorChange } = useForegroundWorkTracker(activeTabPath, handleEditorChange)
   const prepareParsedBlocks = usePrepareParsedBlocks({ editor, tabCacheRef, vaultPathRef })
-  useEditorMountState(editor, editorMountedRef, pendingSwapRef)
+  useEditorMountState(editor, editorMountedRef, pendingSwapRef, swapSeqRef)
   useParsedBlockPreload({
     activeTabPathRef: activeTabPathLatestRef,
     editorMountedRef,

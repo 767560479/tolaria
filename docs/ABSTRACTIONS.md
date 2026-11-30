@@ -1082,3 +1082,22 @@ Managed by `useSettings` hook and `SettingsPanel` component. `theme_mode` is ins
 ### CI/CD
 - **`.github/workflows/release.yml`** — Windows-only unsigned release on push to `main`. Computes calendar alpha version `YYYY.M.D-alpha.N` and tag `alpha-vYYYY.M.D-alpha.NNNN`, builds NSIS via `pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis` with `createUpdaterArtifacts: false`, and publishes the `*-setup.exe` as a GitHub prerelease. No signing secrets are required (`GITHUB_TOKEN` only).
 - **Beta cohorts** are handled in PostHog targeting only. There is no beta updater feed.
+
+## Editor workflow boundaries
+
+| Abstraction | Responsibility |
+| --- | --- |
+| `editorSaveQueue` | Per-vault/note revision ordering; no concurrent writes to the same note; older acknowledgements cannot erase newer pending edits. |
+| `editorRecoveryStore` / `editorRecoveryRuntime` | Bounded, atomic local revision journal and best-effort status notifications. Markdown files remain authoritative. |
+| `EditorRecoveryPanel` | Preview/restore/discard history, preserve the current buffer before restore, retry/copy/save a recovery copy after failed local writes. |
+| `SplitEditor` / `editorSplitState` | Stable pane ownership, distinct note assignment, focused command delegates, all-pane flush routing and transient focus presentation. |
+| `confirmedNoteRename` | Local confirmed old/new path and vault identity notification; never infer identity from note content. |
+| `richEditorFind` / `RichEditorFindBar` | Match native text ranges within structural boundaries; case/regex/fixed-selection search and undoable replacement. |
+| `richEditorPasteAdjustment` | Short-lived session anchored by native transaction mappings; conservative invalidation, conversion and scoped image retry. |
+| `outlineSections` / `OutlineSectionControls` | Resolve live section/descendant ranges, protect H1, move sections and adjust heading levels in one transaction. |
+| `SourceBlockDialog` / `sourceBlockUpdates` | Keep source drafts local; validate and apply only to a matching live Mermaid/HTML block. |
+| `SelectionAiController` / `selectionAi` | Explicit selected-text model request, stable before/after review, cancellation generations and guarded native application. |
+| `editorMarkdownSlice` | Sanitize BlockNote full HTML before schema parsing, preserving native block types for paste and AI Markdown application. |
+| `EditorWritingStatus` / `writingStatistics` | Per-pane semantic full/selection counts; excludes Markdown syntax without changing metadata word-count semantics. |
+
+Editor workflow telemetry records actions and numeric counts only: `editor_recovery_restored`, `editor_recovery_copy_saved`, `editor_rich_find_opened`, `editor_rich_replace_applied`, `editor_source_block_edited`, `editor_paste_adjusted`, `editor_outline_section_changed`, `editor_outline_sections_collapsed`, `editor_selection_ai`, `editor_split_opened`, `editor_split_closed` and `editor_writing_focus_toggled`. These events must not include note paths, vault roots, selected text, prompts, generated text or image URLs.

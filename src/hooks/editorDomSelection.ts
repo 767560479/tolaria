@@ -7,8 +7,10 @@ function getElementForNode(node: Node | null): Element | null {
   return node?.parentElement ?? null
 }
 
-function getEditorContainers(): HTMLElement[] {
-  return Array.from(document.querySelectorAll<HTMLElement>(EDITOR_CONTAINER_SELECTOR))
+function getEditorContainers(root: ParentNode): HTMLElement[] {
+  const containers = Array.from(root.querySelectorAll<HTMLElement>(EDITOR_CONTAINER_SELECTOR))
+  if (root instanceof HTMLElement && root.matches(EDITOR_CONTAINER_SELECTOR)) containers.unshift(root)
+  return containers
 }
 
 function isElementInsideEditor(element: Element | null, containers: HTMLElement[]): boolean {
@@ -40,17 +42,17 @@ function clearSelectionIfInsideEditor(
   selection.removeAllRanges()
 }
 
-function blurEditorEditableElements(): void {
-  for (const editable of document.querySelectorAll<HTMLElement>(EDITOR_EDITABLE_SELECTOR)) {
+function blurEditorEditableElements(root: ParentNode): void {
+  for (const editable of root.querySelectorAll<HTMLElement>(EDITOR_EDITABLE_SELECTOR)) {
     editable.blur()
   }
 }
 
-export function clearEditorDomSelection(): void {
-  const containers = getEditorContainers()
+export function clearEditorDomSelection(root: ParentNode = document): void {
+  const containers = getEditorContainers(root)
   if (containers.length === 0) return
 
   blurActiveEditorElement(containers)
   clearSelectionIfInsideEditor(window.getSelection(), containers)
-  blurEditorEditableElements()
+  blurEditorEditableElements(root)
 }

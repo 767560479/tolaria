@@ -65,11 +65,13 @@ interface EditorFocusContext {
   editorMountedRef: React.RefObject<boolean>,
   selectTitle: boolean,
   t0: number | undefined,
+  isEligible?: () => boolean,
 }
 
 function scheduleEditorFocus(context: EditorFocusContext, onFocused?: () => void): void {
   const { editor, editorMountedRef, selectTitle, t0 } = context
   const focus = () => {
+    if (context.isEligible && !context.isEligible()) return
     focusEditorWithRetries(editor, selectTitle, t0)
     if (editorHasFocus()) onFocused?.()
   }
@@ -103,6 +105,13 @@ function scheduleFocusStabilityChecks(options: FocusStabilityOptions): void {
     }
     timeoutId = window.setTimeout(() => {
       pendingCleanups.delete(cleanup)
+      if (context.isEligible && !context.isEligible()) return
+      const activeElement = document.activeElement
+      if (activeElement instanceof HTMLInputElement || activeElement instanceof HTMLTextAreaElement) {
+        for (const pendingCleanup of [...pendingCleanups]) pendingCleanup()
+        clearPendingFocusRequest(targetPath)
+        return
+      }
       if (editorHasFocus()) {
         clearPendingFocusRequest(targetPath)
         return
@@ -203,15 +212,21 @@ function registerPendingTabFocus(options: PendingTabFocusOptions): void {
 export function useEditorFocus(
   editor: FocusableEditor,
   editorMountedRef: React.RefObject<boolean>,
+  options?: { eligible: boolean; path: string | null },
 ) {
+  const eligible = options?.eligible ?? true
+  const path = options?.path
   useEffect(() => {
+    if (!eligible) return
+    let active = true
     const pendingCleanups = new Set<() => void>()
 
     const handleFocusRequest = (detail: FocusEventDetail | undefined) => {
       const t0 = detail?.t0
       const selectTitle = detail?.selectTitle ?? false
       const targetPath = detail?.path ?? null
-      const context = { editor, editorMountedRef, selectTitle, t0 }
+      if (targetPath && path !== undefined && !notePathsMatch(targetPath, path)) return
+      const context = { editor, editorMountedRef, selectTitle, t0, isEligible: () => active }
 
       if (!targetPath) {
         scheduleEditorFocus(context)
@@ -227,11 +242,12 @@ export function useEditorFocus(
     window.addEventListener(FOCUS_EVENT_NAME, handler)
     if (pendingFocusRequest) handleFocusRequest(pendingFocusRequest.detail)
     return () => {
+      active = false
       window.removeEventListener(FOCUS_EVENT_NAME, handler)
       for (const cleanup of pendingCleanups) {
         cleanup()
       }
       pendingCleanups.clear()
     }
-  }, [editor, editorMountedRef])
+  }, [editor, editorMountedRef, eligible, path])
 }

@@ -31,31 +31,13 @@ interface FixtureVaultOptions {
   installedAiAgents?: string[]
 }
 
-interface CopyDirArgs {
-  src: string
-  dest: string
-}
-
 interface RemoveFixtureVaultArgs {
   tempVaultDir: string
 }
 
-function copyDirSync({ src, dest }: CopyDirArgs): void {
-  fs.mkdirSync(dest, { recursive: true })
-  for (const item of fs.readdirSync(src, { withFileTypes: true })) {
-    const sourcePath = path.join(src, item.name)
-    const destinationPath = path.join(dest, item.name)
-    if (item.isDirectory()) {
-      copyDirSync({ src: sourcePath, dest: destinationPath })
-      continue
-    }
-    fs.copyFileSync(sourcePath, destinationPath)
-  }
-}
-
 export function createFixtureVaultCopy(): string {
   const tempVaultDir = fs.mkdtempSync(path.join(os.tmpdir(), 'laputa-test-vault-'))
-  copyDirSync({ src: FIXTURE_VAULT, dest: tempVaultDir })
+  fs.cpSync(FIXTURE_VAULT, tempVaultDir, { recursive: true })
   return tempVaultDir
 }
 
@@ -520,7 +502,6 @@ async function installFixtureVaultInitScript({ page, vaultPath, isGitRepo, folde
 async function waitForFixtureVaultReady({ page, expectedTitle }: FixturePageArgs & { expectedTitle: string }): Promise<void> {
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => Boolean(window.__mockHandlers?.list_vault))
-  await page.locator('[data-testid="note-list-container"]').waitFor({ timeout: FIXTURE_VAULT_READY_TIMEOUT })
   await expect(page.getByText(expectedTitle, { exact: true }).first()).toBeVisible({
     timeout: FIXTURE_VAULT_READY_TIMEOUT,
   })

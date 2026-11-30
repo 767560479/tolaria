@@ -31,6 +31,7 @@ export function makeBlankBodyTab(path: string, title = 'Untitled Note 1') {
 
 export function makeMockEditor(docRef: { current: unknown[] }) {
   const editor = {
+    domElement: null as HTMLElement | null,
     document: docRef.current,
     get prosemirrorView() { return {} },
     onMount: (cb: () => void) => { cb(); return () => {} },

@@ -1011,3 +1011,17 @@ Features that work on both platforms without changes:
 **Capabilities:** `src-tauri/capabilities/default.json` targets desktop; `mobile.json` targets iOS/Android with a minimal permission set.
 
 **Detailed feasibility report:** `docs/IPAD-PROTOTYPE.md`
+
+## Editor workflow ownership
+
+`SplitEditor` coordinates one tab bar and up to two distinct note panes. Each pane owns its editor instance, raw mode, local find request, cursor and scroll state. Global commands delegate to the focused pane, while path-filtered rich/raw flush delegates cover both panes. Pane-local DOM queries and swap generations prevent background loading or vault changes from stealing another pane's focus, selection or scroll. Confirmed rename notifications migrate pane identity; conflict and commit-diff actions remain tied to their matching active note. See ADR-0185.
+
+Disk persistence remains shared through `useAppSave` and `useEditorSave`. `editorSaveQueue` serializes immutable revisions per note/vault rather than using a single replaceable pending slot. Successful writes acknowledge the actual saved revision without clearing newer edits. `editorRecoveryStore` adds an atomic, bounded IndexedDB journal; failures do not block disk saves. `EditorRecoveryPanel` previews local history and guards restoration by retaining and rechecking the current buffer. See ADR-0184.
+
+Rich find maps textblock-local matches to native ProseMirror ranges and decorates them without changing Markdown. Replacements, paste adjustments, outline section operations and explicit AI application use native history transactions. Their captured scopes are invalidated when conflicting document edits or note changes make them stale. Paste image imports carry the original note and pasted-block identities, so retry cannot rewrite another occurrence of the same remote URL.
+
+Mermaid and HTML source dialogs keep drafts outside the document and apply only to a matching live block. Mermaid validation shares renderer normalization; HTML preview keeps its existing sandbox and script policy. See ADR-0186.
+
+`SelectionAiController` lives outside the floating toolbar's visibility lifecycle. It reuses configured model settings and `streamAiModel`; the request carries selected text and the explicit action/language, without vault roots or note/chat context. Generation guards ignore canceled and obsolete callbacks. Applying generated Markdown is explicit and revalidates the source before a single undoable change.
+
+Focus presentation hides mounted navigation/auxiliary panels without writing layout preferences. `EditorWritingStatus` reads semantic rich text or its own raw CodeMirror document and selection; `writingStatistics` separates grapheme, Han and other-word counts without changing note metadata's existing `countWords` contract.

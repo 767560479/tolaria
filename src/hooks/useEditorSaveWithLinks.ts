@@ -6,6 +6,7 @@ import { deriveDisplayTitleState } from '../utils/noteTitle'
 import { detectFrontmatterState } from '../utils/frontmatter'
 import type { VaultEntry } from '../types'
 import type { AppLocale } from '../lib/i18n'
+import { normalizeNotePathForIdentity } from '../utils/notePathIdentity'
 
 const EMPTY_DERIVED_ENTRY_STATE_KEY = JSON.stringify(deriveRawEditorEntryState(''))
 const DEFERRED_ENTRY_METADATA_TIMEOUT_MS = 1_500
@@ -195,34 +196,37 @@ export function useEditorSaveWithLinks(config: {
   locale?: AppLocale
 }) {
   const { updateEntry } = config
-  const pendingMetadataSyncRef = useRef<DeferredEntryMetadataSync | null>(null)
-  const cancelMetadataSyncRef = useRef<CancelDeferredWork | null>(null)
-  const prevLinksKeyRef = useRef('')
-  const prevFmSourceRef = useRef<string | null>(null)
-  const prevFmKeyRef = useRef(EMPTY_DERIVED_ENTRY_STATE_KEY)
-  const prevTitleKeyRef = useRef('')
-
-  const flushMetadataSync = useCallback(() => {
-    const pending = pendingMetadataSyncRef.current
-    pendingMetadataSyncRef.current = null
-    cancelMetadataSyncRef.current = null
-    if (!pending) return
-
-    syncDeferredEntryMetadata({
-      ...pending,
-      prevFmKeyRef,
-      prevFmSourceRef,
-      prevLinksKeyRef,
-      prevTitleKeyRef,
-      updateEntry,
-    })
-  }, [updateEntry])
-
+  const pendingMetadataSyncRef = useRef(new Map<string, DeferredEntryMetadataSync>())
+  const cancelMetadataSyncRef = useRef(new Map<string, CancelDeferredWork>())
+  const metadataStateRef = useRef(new Map<string, {
+    prevLinksKeyRef: { current: string }
+    prevFmSourceRef: { current: string | null }
+    prevFmKeyRef: { current: string }
+    prevTitleKeyRef: { current: string }
+  }>())
+  const scope = JSON.stringify(config.persistenceScope ?? '')
   const scheduleMetadataSync = useCallback((path: string, content: string, includeSavedMetadata: boolean) => {
-    pendingMetadataSyncRef.current = { content, includeSavedMetadata, path }
-    cancelMetadataSyncRef.current?.()
-    cancelMetadataSyncRef.current = scheduleDeferredWork(flushMetadataSync)
-  }, [flushMetadataSync])
+    const key = JSON.stringify([scope, normalizeNotePathForIdentity(path)])
+    pendingMetadataSyncRef.current.set(key, { content, includeSavedMetadata, path })
+    cancelMetadataSyncRef.current.get(key)?.()
+    cancelMetadataSyncRef.current.set(key, scheduleDeferredWork(() => {
+      const pending = pendingMetadataSyncRef.current.get(key)
+      pendingMetadataSyncRef.current.delete(key)
+      cancelMetadataSyncRef.current.delete(key)
+      if (!pending) return
+      let state = metadataStateRef.current.get(key)
+      if (!state) {
+        state = {
+          prevLinksKeyRef: { current: '' },
+          prevFmSourceRef: { current: null },
+          prevFmKeyRef: { current: EMPTY_DERIVED_ENTRY_STATE_KEY },
+          prevTitleKeyRef: { current: '' },
+        }
+        metadataStateRef.current.set(key, state)
+      }
+      syncDeferredEntryMetadata({ ...pending, ...state, updateEntry })
+    }))
+  }, [scope, updateEntry])
 
   const saveContent = useCallback((path: string, content: string) => {
     scheduleMetadataSync(path, content, true)
@@ -235,10 +239,10 @@ export function useEditorSaveWithLinks(config: {
   }, [rawOnChange, scheduleMetadataSync])
 
   useEffect(() => () => {
-    pendingMetadataSyncRef.current = null
-    cancelMetadataSyncRef.current?.()
-    cancelMetadataSyncRef.current = null
-  }, [])
+    pendingMetadataSyncRef.current.clear()
+    for (const cancel of cancelMetadataSyncRef.current.values()) cancel()
+    cancelMetadataSyncRef.current.clear()
+  }, [scope])
 
   return { ...editor, handleContentChange }
 }

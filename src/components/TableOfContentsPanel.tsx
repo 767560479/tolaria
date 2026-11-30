@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { ListBullets, TextHOne, TextHThree, TextHTwo, X } from '@phosphor-icons/react'
+import { ArrowsInLineVertical, ArrowsOutLineVertical, ListBullets, TextHOne, TextHThree, TextHTwo, X } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { trackEvent } from '../lib/telemetry'
 import type { AppLocale } from '../lib/i18n'
@@ -17,6 +17,9 @@ import {
   getFolderDepthIndent,
 } from './folder-tree/folderTreeLayout'
 import { NoteInfoPanel } from './inspector/NoteInfoPanel'
+import type { TolariaBlockNoteEditor } from './tolariaBlockNoteDom'
+import { OutlineDragSurface, OutlineEditableRow } from './OutlineSectionControls'
+import { setAllHeadingSectionsCollapsed } from './tolariaCollapsedSections'
 
 interface TableOfContentsEditor {
   document?: unknown[]
@@ -30,6 +33,7 @@ interface TableOfContentsPanelProps {
   locale?: AppLocale
   onClose: () => void
   sourceContent?: string | null
+  sectionEditor?: TolariaBlockNoteEditor
 }
 
 interface TocState {
@@ -138,28 +142,32 @@ function useTocNavigation(editor: TableOfContentsEditor, title: string) {
   }, [editor, title])
 }
 
+interface TocNodeProps {
+  depth: number
+  item: TocItem
+  onNavigate(item: TocItem): void
+  locale: AppLocale
+  noteTitle: string
+  sectionEditor?: TolariaBlockNoteEditor
+}
+
 function TocRow({
   depth,
   item,
   onNavigate,
-}: {
-  depth: number
-  item: TocItem
-  onNavigate(item: TocItem): void
-}) {
+  locale,
+  noteTitle,
+  sectionEditor,
+}: TocNodeProps) {
   const hasChildren = item.children.length > 0
   const depthIndent = getFolderDepthIndent(depth)
   const contentInset = FOLDER_ROW_CONTENT_INSET
 
-  return (
-    <div
-      className="group relative flex items-center gap-1 rounded text-foreground transition-colors hover:bg-accent"
-      style={{ paddingLeft: depthIndent, borderRadius: 4 }}
-    >
+  const button = (
       <Button
         type="button"
         variant="ghost"
-        className="h-auto flex-1 justify-start gap-2 rounded text-left text-[13px] font-medium text-foreground hover:bg-transparent hover:text-foreground"
+        className="h-auto min-w-0 flex-1 justify-start gap-2 rounded text-left text-[13px] font-medium text-foreground hover:bg-transparent hover:text-foreground"
         style={{
           paddingTop: 6,
           paddingBottom: 6,
@@ -175,19 +183,21 @@ function TocRow({
         <HeadingIcon level={item.level} />
         <span className="truncate">{item.title}</span>
       </Button>
-    </div>
   )
+  const style = { paddingLeft: depthIndent, borderRadius: 4 }
+  return sectionEditor
+    ? <OutlineEditableRow editor={sectionEditor} item={item} locale={locale} noteTitle={noteTitle} style={style}>{button}</OutlineEditableRow>
+    : <div className="group relative flex items-center gap-1 rounded text-foreground transition-colors hover:bg-accent" style={style}>{button}</div>
 }
 
 function TocChildren({
   depth,
   item,
   onNavigate,
-}: {
-  depth: number
-  item: TocItem
-  onNavigate(item: TocItem): void
-}) {
+  locale,
+  noteTitle,
+  sectionEditor,
+}: TocNodeProps) {
   if (item.children.length === 0) return null
 
   return (
@@ -203,38 +213,25 @@ function TocChildren({
           depth={depth + 1}
           item={child}
           onNavigate={onNavigate}
+          locale={locale}
+          noteTitle={noteTitle}
+          sectionEditor={sectionEditor}
         />
       ))}
     </div>
   )
 }
 
-function TocItemNode({
-  depth,
-  item,
-  onNavigate,
-}: {
-  depth: number
-  item: TocItem
-  onNavigate(item: TocItem): void
-}) {
+function TocItemNode(props: TocNodeProps) {
   return (
     <>
-      <TocRow
-        depth={depth}
-        item={item}
-        onNavigate={onNavigate}
-      />
-      <TocChildren
-        depth={depth}
-        item={item}
-        onNavigate={onNavigate}
-      />
+      <TocRow {...props} />
+      <TocChildren {...props} />
     </>
   )
 }
 
-function TableOfContentsHeader({ locale = 'en', onClose }: Pick<TableOfContentsPanelProps, 'locale' | 'onClose'>) {
+function TableOfContentsHeader({ locale = 'en', onClose, sectionEditor }: Pick<TableOfContentsPanelProps, 'locale' | 'onClose' | 'sectionEditor'>) {
   return (
     <div
       className="flex shrink-0 items-center border-b border-border"
@@ -245,6 +242,10 @@ function TableOfContentsHeader({ locale = 'en', onClose }: Pick<TableOfContentsP
         {translate(locale, 'tableOfContents.title')}
       </span>
       <span className="flex-1" />
+      {sectionEditor && <>
+        <Button size="icon-xs" variant="ghost" aria-label={translate(locale, 'editor.outline.collapseAll')} title={translate(locale, 'editor.outline.collapseAll')} onClick={() => { setAllHeadingSectionsCollapsed(sectionEditor, true); trackEvent('editor_outline_sections_collapsed', { state: 'collapsed' }) }}><ArrowsInLineVertical aria-hidden="true" /></Button>
+        <Button size="icon-xs" variant="ghost" aria-label={translate(locale, 'editor.outline.expandAll')} title={translate(locale, 'editor.outline.expandAll')} onClick={() => { setAllHeadingSectionsCollapsed(sectionEditor, false); trackEvent('editor_outline_sections_collapsed', { state: 'expanded' }) }}><ArrowsOutLineVertical aria-hidden="true" /></Button>
+      </>}
       <Button
         type="button"
         variant="ghost"
@@ -266,6 +267,7 @@ export const TableOfContentsPanel = memo(function TableOfContentsPanel({
   locale = 'en',
   onClose,
   sourceContent,
+  sectionEditor,
 }: TableOfContentsPanelProps) {
   const title = entry?.title ?? translate(locale, 'tableOfContents.untitledHeading')
   const noteKey = noteKeyForEntry(entry, title)
@@ -278,16 +280,13 @@ export const TableOfContentsPanel = memo(function TableOfContentsPanel({
     titleOnlyToc,
   })
   const navigateToItem = useTocNavigation(editor, title)
+  const tree = <TocItemNode depth={0} item={toc} onNavigate={navigateToItem} locale={locale} noteTitle={title} sectionEditor={sectionEditor} />
 
   return (
     <aside className="flex flex-1 flex-col overflow-hidden border-l border-border bg-background text-foreground">
-      <TableOfContentsHeader locale={locale} onClose={onClose} />
+      <TableOfContentsHeader locale={locale} onClose={onClose} sectionEditor={sectionEditor} />
       <div className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-3" data-testid="table-of-contents-panel">
-        <TocItemNode
-          depth={0}
-          item={toc}
-          onNavigate={navigateToItem}
-        />
+        {sectionEditor ? <OutlineDragSurface key={noteKey} editor={sectionEditor}>{tree}</OutlineDragSurface> : tree}
       </div>
       {entry && (
         <div className="shrink-0 border-t border-border p-3">

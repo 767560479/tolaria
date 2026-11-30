@@ -73,3 +73,29 @@ Toggle raw mode with `Cmd+\` on macOS or `Ctrl+\` on Windows and Linux. Raw mode
 Invalid YAML frontmatter is highlighted so you can find structural problems without guessing where parsing failed.
 
 For web capture and file previews, continue with [Use Media Previews](/guides/use-media-previews). For longer notes, see [Use The Table Of Contents](/guides/use-table-of-contents).
+
+## Find And Organize
+
+`Cmd+F` or `Ctrl+F` opens find in the current rich editor. Case-sensitive and regular-expression searches work across styled text within a paragraph, while keeping separate paragraphs and table cells distinct. Use **In selection** to keep replacement inside the captured selection. Replacement is an undoable editing action. Raw mode and text files retain their CodeMirror find surface.
+
+The outline offers section movement and heading promotion/demotion, plus collapse/expand all. Moving a section includes its content and nested subsections. The note's H1 title stays protected. You can drag a section or use its actions menu.
+
+After pasting, a short-lived adjustment bar offers the preserved structure, plain text or Markdown interpretation. A conversion has its own undo step. Editing elsewhere or changing the note dismisses the adjustment. Failed remote images keep their original URLs and can be retried while that session is available.
+
+## Review Source And AI Edits
+
+Use **Edit source** on a Mermaid or HTML block to edit a draft and preview it. Apply updates the original block only if it has not changed; Cancel keeps the note as it was. Invalid Mermaid remains in the dialog for correction. Raw mode remains available for exact fenced-source editing.
+
+Select editable text and choose **Edit selection with AI** for rewrite, shorten, expand or translation. Configure an AI model in settings first. Only the selected text and the requested action/language are sent, without the rest of the note or vault tools. Review or edit the generated Markdown, then explicitly replace the selection or insert below it. Changing the source invalidates the review. Cancel prevents a late reply from changing the note, although a native provider request may continue in the background.
+
+## Compare And Focus
+
+Open another note tab, then use **Open note beside** to show two distinct notes. Click a pane before using find, formatting or mode commands. Each pane retains its own editing mode and scroll position. **Close split** keeps both notes in the tab model.
+
+**Enter focus mode** temporarily hides surrounding navigation and auxiliary panels. Exit with the same control or an unhandled Escape. Your panel settings and pane contents are retained. Each pane's footer shows full-note and selected-text statistics: non-whitespace grapheme characters, Han characters, and other-language words. Markdown formatting and frontmatter are excluded in source mode; the existing metadata word count is unchanged.
+
+## Recover Local Work
+
+**Local history** previews retained local revisions. Restoring first preserves your current buffer and refuses to proceed if it cannot retain that backup or the source changed. If a local file save fails, use retry, copy the unsaved Markdown, or save a recovery copy in the owning vault.
+
+Local recovery is a bounded IndexedDB journal on this device. Storage can be unavailable, cleared or pruned; it is not a substitute for a filesystem or Git backup. **Saved locally** reports a successful file write, not a remote push.

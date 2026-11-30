@@ -242,7 +242,7 @@ describe('useEditorTabSwap raw mode sync', () => {
     const tabA = makeTab('a.md', 'Note A')
     const tabB = makeTab('b.md', 'Note B')
 
-    const { rerenderWith } = await createSwapHarness({
+    const { mockEditor, rerenderWith } = await createSwapHarness({
       initialProps: { tabs: [tabA], activeTabPath: 'a.md', rawMode: false },
     })
 
@@ -253,6 +253,7 @@ describe('useEditorTabSwap raw mode sync', () => {
     editable.textContent = 'Old note caret'
     container.appendChild(editable)
     document.body.appendChild(container)
+    mockEditor.domElement = editable
 
     try {
       const range = document.createRange()
@@ -1092,9 +1093,14 @@ describe('useEditorTabSwap scroll position', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
   it('restores each note scroll position when switching tabs', async () => {
-    const { scrollEl } = installEditorDomSpies()
+    installEditorDomSpies()
+    const scrollEl = document.createElement('div')
+    scrollEl.className = 'editor__blocknote-container'
+    const editable = document.createElement('div')
+    scrollEl.append(editable)
     const docRef = { current: blocksA as unknown[] }
     const mockEditor = makeMockEditor(docRef)
+    mockEditor.domElement = editable
 
     const tabA = makeTab('a.md', 'Note A')
     const tabB = makeTab('b.md', 'Note B')

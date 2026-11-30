@@ -25,8 +25,12 @@ import { useDragRegion } from '../hooks/useDragRegion'
 import { formatShortcutDisplay } from '../hooks/appCommandCatalog'
 import { EditorRightPanel } from './EditorRightPanel'
 import { EditorContent } from './EditorContent'
+import { EditorWritingStatus } from './EditorWritingStatus'
 import { EditorMemoryProbe } from './EditorMemoryProbe'
 import { EditorTabBar } from './EditorTabBar'
+import { EditorRecoveryPanel } from './EditorRecoveryPanel'
+import { serializeRichEditorDocumentToMarkdown } from '../utils/richEditorMarkdown'
+import { canWritePathToVault } from '../utils/vaultPathContainment'
 import { FilePreview } from './FilePreview'
 import { notePathsMatch } from '../utils/notePathIdentity'
 import { schema } from './editorSchema'
@@ -61,6 +65,7 @@ import { installRichEditorDispatchPerformanceProbe } from './richEditorDispatchP
 import { RICH_EDITOR_BLOCKNOTE_PERFORMANCE_OPTIONS } from './richEditorBlockNoteOptions'
 import { markStartupPhase } from '../lib/startupPerformance'
 import { useTurnCurrentBlockIntoCommand } from './useTurnCurrentBlockIntoCommand'
+import { SplitEditor, type PaneOptions } from './SplitEditor'
 import './Editor.css'
 import './EditorTheme.css'
 
@@ -227,7 +232,7 @@ function EditorEmptyState({ locale = 'en' }: { locale?: AppLocale }) {
   )
 }
 
-interface EditorSetupParams {
+interface EditorSetupParams extends PaneOptions {
   tabs: Tab[]
   activeTabPath: string | null
   vaultPath?: string
@@ -266,7 +271,7 @@ function handleEditorImageUploadFailure(
 function useEditorSetup({
   tabs, activeTabPath, vaultPath, onContentChange,
   onLoadDiff, onLoadDiffAtCommit, pendingCommitDiffRequest, onPendingCommitDiffHandled, getNoteStatus,
-  rawToggleRef, diffToggleRef, onImageImportError,
+  rawToggleRef, diffToggleRef, onImageImportError, modeScopeKey, editorRootRef, focusEligible,
 }: EditorSetupParams) {
   const vaultPathRef = useRef(vaultPath)
   const activeTabPathRef = useRef(activeTabPath)
@@ -338,6 +343,8 @@ function useEditorSetup({
     onContentChange,
     vaultPath,
     flushPendingEditorChangeRef,
+    modeScopeKey,
+    editorRootRef,
   )
   const rawModeContent = resolveRawModeContent({ activeTab, rawModeContentOverride })
 
@@ -389,7 +396,7 @@ function useEditorSetup({
       }
     }
   }, [flushPendingEditorChange])
-  useEditorFocus(editor, editorMountedRef)
+  useEditorFocus(editor, editorMountedRef, { eligible: focusEligible ?? true, path: activeTabPath })
 
   const { diffMode, diffContent, diffLoading, handleToggleDiff, handleViewCommitDiff } = useDiffMode({
     activeTabPath,
@@ -430,7 +437,7 @@ function useEditorFindCommand({
   const [findRequest, setFindRequest] = useState<RawEditorFindRequest | null>(null)
   const handleFindInNote = useCallback((options: { replace?: boolean } = {}) => {
     if (!activeTab || activeTab.entry.fileKind === 'binary') return
-    if (!rawMode) handleToggleRawExclusive()
+    if (!rawMode && activeTab.entry.fileKind === 'text') handleToggleRawExclusive()
 
     setFindRequest((current) => ({
       id: (current?.id ?? 0) + 1,
@@ -639,6 +646,22 @@ function EditorLayout({
           locale={locale}
         />
       )}
+      {activeTab && !activeBinaryTab && onContentChange && (
+        <EditorRecoveryPanel
+          key={`recovery:${activeTab.entry.path}`}
+          vault={[...(vaultPaths ?? (vaultPath ? [vaultPath] : []))].sort((a, b) => b.length - a.length).find(root => canWritePathToVault(activeTab.entry.path, root)) ?? ''}
+          path={activeTab.entry.path}
+          content={activeTab.content}
+          getCurrentContent={() => rawMode
+            ? rawLatestContentRef.current ?? activeTab.content
+            : richEditorContentReady
+              ? serializeRichEditorDocumentToMarkdown({ editor, tabContent: activeTab.content, notePath: activeTab.entry.path, vaultPath })
+              : activeTab.content}
+          locale={locale}
+          onRestore={content => onContentChange(activeTab.entry.path, content)}
+          onRetry={() => onSave?.()}
+        />
+      )}
       <div className="relative flex flex-1 min-h-0">
         {showEmptyState
           ? <EditorEmptyState locale={locale} />
@@ -707,8 +730,10 @@ function EditorLayout({
               locale={locale}
             />
         }
+        <div data-editor-auxiliary className="contents">
         {(showTableOfContents || !inspectorCollapsed) && <ResizeHandle onResize={onInspectorResize} />}
         <EditorRightPanel
+          allowSectionEditing={Boolean(activeTab && inspectorEntry && notePathsMatch(activeTab.entry.path, inspectorEntry.path) && !rawMode && !diffMode && richEditorContentReady && activeTab.entry.fileKind !== 'text' && activeTab.entry.fileKind !== 'binary')}
           showAIChat={false}
           showTableOfContents={showTableOfContents}
           inspectorCollapsed={inspectorCollapsed}
@@ -748,7 +773,9 @@ function EditorLayout({
           locale={locale}
         />
         {showAIChat && aiWorkspaceSurface}
+        </div>
       </div>
+      {activeTab && !activeBinaryTab && <EditorWritingStatus key={`writing:${activeTab.entry.path}`} path={activeTab.entry.path} content={rawModeContent ?? activeTab.content} editor={editor._tiptapEditor} ready={richEditorContentReady} rawMode={rawMode} plainText={activeTab.entry.fileKind === 'text'} locale={locale} />}
       <EditorMemoryProbe entries={entries} vaultPath={vaultPath} locale={locale} />
     </div>
   )
@@ -772,7 +799,7 @@ function buildEditorLayoutProps(
   }
 }
 
-export const Editor = memo(function Editor(props: EditorProps) {
+const SinglePaneEditor = memo(function SinglePaneEditor(props: EditorProps & PaneOptions) {
   const { locale, onToast } = props
   const handleImageImportError = useCallback((error: ImageImportError) => {
     onToast?.(imageImportErrorMessage(error, locale))
@@ -781,6 +808,9 @@ export const Editor = memo(function Editor(props: EditorProps) {
     onToast?.(translate(locale ?? 'en', 'editor.render.recovered'))
   }, [locale, onToast])
   const runtime = useEditorSetup({
+    modeScopeKey: props.modeScopeKey,
+    editorRootRef: props.editorRootRef,
+    focusEligible: props.focusEligible,
     tabs: props.tabs,
     activeTabPath: props.activeTabPath,
     vaultPath: props.vaultPath,
@@ -843,9 +873,13 @@ export const Editor = memo(function Editor(props: EditorProps) {
       onToggleInspector={rightPanel.handleToggleInspectorPanel}
       showAIChat={props.showAIChat}
       onToggleAIChat={props.onToggleAIChat ? rightPanel.handleToggleAIChatPanel : undefined}
-      showTableOfContents={rightPanel.showTableOfContents}
+      showTableOfContents={props.focusEligible !== false && rightPanel.showTableOfContents}
       onToggleTableOfContents={rightPanel.handleToggleTableOfContents}
       onExportPdf={handleExportPdf}
     />
   )
+})
+
+export const Editor = memo(function Editor(props: EditorProps) {
+  return <SplitEditor props={props} PaneComponent={SinglePaneEditor} />
 })

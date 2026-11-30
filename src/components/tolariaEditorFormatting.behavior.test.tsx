@@ -125,6 +125,11 @@ vi.mock('./blockNoteFormattingToolbarHoverGuard', () => ({
   useBlockNoteFormattingToolbarHoverGuard: hoverGuardMock,
 }))
 
+vi.mock('./SelectionAiController', () => ({
+  SelectionAiController: ({ children }: { children: ReactNode }) => <>{children}</>,
+  SelectionAiButton: () => null,
+}))
+
 vi.mock('../utils/url', () => ({
   normalizeExternalUrl: vi.fn((url: string) => url),
   openExternalUrl: vi.fn().mockResolvedValue(undefined),

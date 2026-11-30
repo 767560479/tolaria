@@ -68,6 +68,17 @@ describe('useEditorFocus', () => {
     return { editor, tiptap, editable, unmount: hook.unmount }
   }
 
+  it('ignores global requests in a background pane and requests for another path', () => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => { cb(0); return 0 })
+    const editor = { focus: vi.fn() } as unknown as FocusableEditor
+    const { rerender } = renderHook(({ eligible }) => useEditorFocus(editor, { current: true }, { eligible, path: '/a.md' }), { initialProps: { eligible: false } })
+    window.dispatchEvent(new CustomEvent('laputa:focus-editor'))
+    expect(editor.focus).not.toHaveBeenCalled()
+    rerender({ eligible: true })
+    window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { path: '/b.md' } }))
+    expect(editor.focus).not.toHaveBeenCalled()
+  })
+
   it('focuses editor via rAF when already mounted', async () => {
     const rAF = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
     const { editor } = setup(true)
@@ -106,6 +117,20 @@ describe('useEditorFocus', () => {
     window.dispatchEvent(new CustomEvent('laputa:editor-tab-swapped', { detail: { path: '/vault/new-note.md' } }))
     expect(rAF).toHaveBeenCalled()
     expect(editor.focus).toHaveBeenCalled()
+  })
+
+  it('leaves the find input focused during late note-focus stability checks', () => {
+    vi.useFakeTimers()
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { callback(0); return 0 })
+    setup(true)
+    window.dispatchEvent(new CustomEvent('laputa:focus-editor', { detail: { path: '/vault/note.md' } }))
+    window.dispatchEvent(new CustomEvent('laputa:editor-tab-swapped', { detail: { path: '/vault/note.md' } }))
+    const input = document.createElement('input')
+    input.setAttribute('aria-label', 'Find')
+    document.body.appendChild(input)
+    input.focus()
+    vi.advanceTimersByTime(4_000)
+    expect(document.activeElement).toBe(input)
   })
 
   it('recovers new-note focus when late rendering returns focus to the document chrome', () => {

@@ -1,3 +1,4 @@
+import { applyPasteImport, beginPasteAdjustment, setPasteRetry } from './richEditorPasteAdjustment'
 import { trackEvent } from '../lib/telemetry'
 import { vaultAttachmentAssetUrl } from '../utils/vaultAttachments'
 import {
@@ -12,14 +13,14 @@ type PasteHandlerOptions = {
   prioritizeMarkdownOverHTML?: boolean
 }
 
-type PasteBlock = {
+export type PasteBlock = {
   children?: PasteBlock[]
   id?: string
   props?: Record<string, unknown>
   type?: string
 }
 
-type RichPasteEditor = {
+export type RichPasteEditor = {
   document?: PasteBlock[]
   pasteText: (text: string) => boolean | undefined
   updateBlock?: (blockId: string, update: { props: { url: string } }) => void
@@ -49,6 +50,7 @@ type RichPasteHandlerOptions = {
   canApply?: () => boolean
   getVaultPath: () => string | undefined
   importImages?: ImportRemoteImages
+  onRetryAvailable?: (retry: (() => Promise<void>) | null) => void
   onImportResult?: (result: Pick<RemoteImageImportResult, 'failedCount' | 'totalCount'>) => void
 }
 
@@ -105,11 +107,12 @@ function replaceRichImageBlockUrls(
   replacements: ReadonlyMap<string, string>,
   updateBlock: NonNullable<RichPasteEditor['updateBlock']>,
   vaultPath: string,
+  targets: ReadonlyMap<string, string>,
 ): void {
   for (const block of blocks) {
     const url = block.type === 'image' ? block.props?.url : undefined
     if (typeof url === 'string' && typeof block.id === 'string') {
-      const attachmentPath = replacements.get(url)
+      const attachmentPath = targets.get(block.id) === url ? replacements.get(url) : undefined
       if (attachmentPath) {
         updateBlock(block.id, {
           props: { url: vaultAttachmentAssetUrl({ attachmentPath, vaultPath }) },
@@ -117,7 +120,7 @@ function replaceRichImageBlockUrls(
       }
     }
     if (block.children) {
-      replaceRichImageBlockUrls(block.children, replacements, updateBlock, vaultPath)
+      replaceRichImageBlockUrls(block.children, replacements, updateBlock, vaultPath, targets)
     }
   }
 }
@@ -127,6 +130,7 @@ function finishRichRemoteImageImport(
   options: ActiveRichPasteHandlerOptions,
   result: RemoteImageImportResult,
   vaultPath: string,
+  targets: ReadonlyMap<string, string>,
 ): void {
   const target = richImageRewriteTarget(context, options)
   if (target) {
@@ -135,6 +139,7 @@ function finishRichRemoteImageImport(
       result.replacements,
       target.updateBlock,
       vaultPath,
+      targets,
     )
   }
   options.onImportResult?.({
@@ -167,6 +172,7 @@ export function createRichEditorPasteHandler(
     canApply: options.canApply,
     importImages: options.importImages,
     onImportResult: options.onImportResult,
+    onRetryAvailable: options.onRetryAvailable,
     vaultPath: options.getVaultPath(),
   })
 }
@@ -178,13 +184,44 @@ export function handleRemoteRichEditorPaste(
   const images = context.event.clipboardData
     ? clipboardRemoteImages(context.event.clipboardData)
     : []
-  const handled = handleRichEditorPaste(context)
+  const finishAdjustment = beginPasteAdjustment(context.editor, context.event.clipboardData?.getData('text/plain') ?? '', options.canApply ?? (() => true))
+  const beforeIds = new Set(imageBlocks(context.editor.document ?? []).map(block => block.id))
+  let handled: boolean | undefined
+  try { handled = handleRichEditorPaste(context) } finally { finishAdjustment() }
   if (images.length === 0 || !options.vaultPath) return handled
 
-  const importImages = options.importImages ?? importRemoteImages
+  const targets = new Map(imageBlocks(context.editor.document ?? [])
+    .filter(block => !beforeIds.has(block.id))
+    .map(block => [block.id!, String(block.props?.url)]))
   const vaultPath = options.vaultPath
-  void importImages({ images, vaultPath }).then(result => {
-    finishRichRemoteImageImport(context, options, result, vaultPath)
-  })
+  let running = false
+  const retry = async () => {
+    if (running || options.canApply?.() === false) return
+    const live = new Map(imageBlocks(context.editor.document ?? []).map(block => [block.id, block.props?.url]))
+    const pending = images.filter(image => [...targets].some(([id, url]) => url === image.url && live.get(id) === url))
+    if (pending.length === 0) { options.onRetryAvailable?.(null); return }
+    running = true
+    try {
+      const result = await (options.importImages ?? importRemoteImages)({ images: pending, vaultPath })
+      applyPasteImport(context.editor, () => finishRichRemoteImageImport(context, options, result, vaultPath, targets))
+      for (const [id, url] of targets) if (result.replacements.has(url)) targets.delete(id)
+      options.onRetryAvailable?.(targets.size > 0 ? retry : null)
+      setPasteRetry(context.editor, targets.size > 0 ? retry : null)
+    } catch {
+      options.onImportResult?.({ failedCount: pending.length, totalCount: pending.length })
+      options.onRetryAvailable?.(retry)
+      setPasteRetry(context.editor, retry)
+    } finally {
+      running = false
+    }
+  }
+  void retry()
   return handled
+}
+
+function imageBlocks(blocks: PasteBlock[]): PasteBlock[] {
+  return blocks.flatMap(block => [
+    ...(block.type === 'image' && block.id ? [block] : []),
+    ...imageBlocks(block.children ?? []),
+  ])
 }

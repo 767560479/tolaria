@@ -69,6 +69,24 @@ function captureAndRestoreRawSelection(
 }
 
 describe('editorModePosition', () => {
+  it('captures cursor and restores scroll only inside the requested pane', () => {
+    const makeView = (position: number): CodeMirrorViewLike => ({
+      state: { doc: { toString: () => content }, selection: { main: { anchor: position, head: position } } },
+      scrollDOM: { scrollTop: position }, dispatch: vi.fn(), focus: vi.fn(),
+    })
+    const a = makeView(1)
+    const b = makeView(8)
+    installRawView(a)
+    const root = document.createElement('section')
+    root.appendChild(installRawView(b))
+    document.body.appendChild(root)
+    expect(captureRawEditorPositionSnapshot(root)).not.toBeNull()
+    restoreCodeMirrorView(root, { anchor: 2, head: 2, scrollTop: 19 })
+    expect(a.dispatch).not.toHaveBeenCalled()
+    expect(a.scrollDOM.scrollTop).toBe(1)
+    expect(b.scrollDOM.scrollTop).toBe(19)
+  })
+
   beforeEach(() => {
     const scrollHost = document.createElement('div')
     scrollHost.className = 'editor-scroll-area'

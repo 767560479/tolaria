@@ -29,6 +29,9 @@ import { htmlBlockPreview } from '../utils/htmlBlockSandbox'
 import { dispatchRichEditorExternalChange } from './editorExternalChangeEvents'
 import { Button } from './ui/button'
 import { useResolvedVaultExpressionTemplate } from './VaultExpressionContext'
+import { useAppLocale } from '../hooks/useAppPreferences'
+import { SourceBlockDialog } from './SourceBlockDialog'
+import { applyHtmlSource } from './sourceBlockUpdates'
 
 export interface HtmlBlockProps {
   height: string
@@ -171,6 +174,8 @@ function htmlBlockSandboxAttribute(scripts: HtmlBlockScripts): string {
 }
 
 export function HtmlBlock({ block, editor }: HtmlBlockViewProps) {
+  const locale = useAppLocale()
+  const [editingSource, setEditingSource] = useState(false)
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const currentMarkup = Reflect.get(block.props, 'html') as string
   const currentScripts = normalizeBlockScripts(block.props.scripts)
@@ -290,11 +295,11 @@ export function HtmlBlock({ block, editor }: HtmlBlockViewProps) {
           <Copy aria-hidden="true" />
         </Button>
         <Button
-          aria-label={t('editor.htmlBlock.openRawEditor')}
-          onClick={openRawEditorForHtmlSource}
+          aria-label={translate(locale, 'editor.htmlBlock.editSource')}
+          onClick={() => setEditingSource(true)}
           onMouseDown={stopHtmlBlockEvent}
           size="icon-xs"
-          title={t('editor.htmlBlock.openRawEditor')}
+          title={translate(locale, 'editor.htmlBlock.editSource')}
           type="button"
           variant="outline"
         >
@@ -354,6 +359,32 @@ export function HtmlBlock({ block, editor }: HtmlBlockViewProps) {
       >
         <ArrowsOutLineVertical aria-hidden="true" />
       </Button>
+      {editingSource && (
+        <SourceBlockDialog
+          key={block.id}
+          kind="html"
+          source={currentMarkup}
+          onClose={() => { setEditingSource(false); editor.focus?.() }}
+          onApply={(draft, original) => {
+            if (!applyHtmlSource(editor, block.id, original, draft)) return false
+            if (draft !== original) {
+              dispatchEditorChange(editor)
+              trackEvent('editor_source_block_edited', { kind: 'html' })
+            }
+            return true
+          }}
+          renderPreview={draft => (
+            <iframe
+              className="min-h-64 w-full border-0"
+              title={translate(locale, 'editor.sourceBlock.preview')}
+              sandbox={htmlBlockSandboxAttribute(currentScripts)}
+              referrerPolicy="no-referrer"
+              srcDoc={htmlBlockPreview(draft, { scripts: currentScripts }).srcDoc}
+              tabIndex={-1}
+            />
+          )}
+        />
+      )}
     </section>
   )
 }

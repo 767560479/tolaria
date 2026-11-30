@@ -46,6 +46,15 @@ describe('Editor', () => {
     expect(dragRegion).toHaveAttribute('aria-hidden', 'true')
   })
 
+  it('keeps one recovery control beside the writing status across note rerenders', async () => {
+    const props = { ...defaultProps, tabs: [mockTab], activeTabPath: mockEntry.path, onContentChange: vi.fn() }
+    const view = render(<Editor {...props} />)
+    await flushEditorSwapWork()
+    view.rerender(<Editor {...props} tabs={[{ ...mockTab }]} />)
+    await flushEditorSwapWork()
+    expect(screen.getAllByRole('button', { name: 'Local history', exact: true })).toHaveLength(1)
+  })
+
   it('pastes SQL wildcard plain text without treating the asterisk as Markdown', () => {
     const { defaultPasteHandler, handled, pasteText } = runConfiguredPlainTextPaste('SELECT * FROM OPENQUERY')
 
@@ -468,8 +477,6 @@ describe('Editor', () => {
         inspectorContent={`${mockContent}\n\n## Table Heading`}
       />
     )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Open table of contents' }))
 
     expect(screen.getByTestId('table-of-contents-panel')).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Table Heading' }, { timeout: 5000 })).toBeInTheDocument()

@@ -17,6 +17,7 @@ function makeTab(path: string, content: string) {
 
 function makeEditor(docRef: { current: unknown[] }) {
   const editor = {
+    domElement: null as HTMLElement | null,
     get prosemirrorView() { return {} },
     onMount: (callback: () => void) => {
       callback()
@@ -101,6 +102,7 @@ describe('useEditorTabSwap selection refresh', () => {
     await flushEditorTick()
 
     const { editable, selection } = appendFocusedEditorSelection()
+    editor.domElement = editable
     const selectionChanges = vi.fn()
     document.addEventListener('selectionchange', selectionChanges)
     expect(selection.rangeCount).toBe(1)

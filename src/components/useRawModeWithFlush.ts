@@ -48,11 +48,13 @@ function buildPendingRawRestore({
   editor,
   restoreTransition,
   syncedContent,
+  root,
 }: {
   activeTabContent: string | null
   activeTabPath: string | null
   editor: ReturnType<typeof useCreateBlockNote>
   restoreTransition: EditorModeRestoreTransition
+  root?: ParentNode
   syncedContent: string | null
 }) {
   const roundTripRestore = getRoundTripRawRestore({
@@ -64,16 +66,16 @@ function buildPendingRawRestore({
   const nextContent = syncedContent ?? activeTabContent
   if (!nextContent) return null
 
-  const richSnapshot = captureRichEditorPositionSnapshot(editor, document)
+  const richSnapshot = captureRichEditorPositionSnapshot(editor, root ?? document)
   return richSnapshot
     ? buildCodeMirrorRestoreState(editor, nextContent, richSnapshot)
     : null
 }
 
-function capturePendingRoundTripRawRestore(activeTabPath: string | null): PendingRoundTripRawRestore | null {
+function capturePendingRoundTripRawRestore(activeTabPath: string | null, root: ParentNode): PendingRoundTripRawRestore | null {
   if (!activeTabPath) return null
 
-  const rawRestoreState = captureRawCodeMirrorRestoreState(document)
+  const rawRestoreState = captureRawCodeMirrorRestoreState(root)
   return rawRestoreState
     ? { path: activeTabPath, state: rawRestoreState }
     : null
@@ -154,6 +156,7 @@ function useHandleFlushPending({
   rawLatestContentRef,
   rawSourceContentRef,
   flushPendingEditorChangeRef,
+  editorRootRef,
   restoreTransitionRef,
   setRawModeContentOverride,
   vaultPath,
@@ -165,6 +168,7 @@ function useHandleFlushPending({
   rawLatestContentRef: React.MutableRefObject<string | null>
   rawSourceContentRef: React.MutableRefObject<string | null>
   flushPendingEditorChangeRef?: React.MutableRefObject<(() => boolean) | null>
+  editorRootRef?: React.RefObject<HTMLElement | null>
   restoreTransitionRef: React.MutableRefObject<EditorModeRestoreTransition>
   setRawModeContentOverride: React.Dispatch<React.SetStateAction<PendingRawExitContent | null>>
   vaultPath?: string
@@ -188,6 +192,7 @@ function useHandleFlushPending({
       editor,
       restoreTransition,
       syncedContent,
+      root: editorRootRef?.current ?? document,
     })
     restoreTransition.roundTripRawRestore = null
     setRawModeContentOverride(buildPendingRawExitContent(activeTabPath, syncedContent))
@@ -198,7 +203,8 @@ function useHandleFlushPending({
     activeTabPath,
     editor,
     flushPendingEditorChangeRef,
-    restoreTransitionRef,
+    editorRootRef,
+  restoreTransitionRef,
     rawInitialContentRef,
     rawLatestContentRef,
     rawSourceContentRef,
@@ -215,6 +221,7 @@ function useHandleBeforeRawEnd({
   rawBufferPathRef,
   rawLatestContentRef,
   rawSourceContentRef,
+  editorRootRef,
   restoreTransitionRef,
   setPendingRawExitContent,
   setRawModeContentOverride,
@@ -226,14 +233,15 @@ function useHandleBeforeRawEnd({
   rawBufferPathRef: React.MutableRefObject<string | null>
   rawLatestContentRef: React.MutableRefObject<string | null>
   rawSourceContentRef: React.MutableRefObject<string | null>
+  editorRootRef?: React.RefObject<HTMLElement | null>
   restoreTransitionRef: React.MutableRefObject<EditorModeRestoreTransition>
   setPendingRawExitContent: React.Dispatch<React.SetStateAction<PendingRawExitContent | null>>
   setRawModeContentOverride: React.Dispatch<React.SetStateAction<PendingRawExitContent | null>>
 }) {
   return useCallback(() => {
     const restoreTransition = restoreTransitionRef.current
-    restoreTransition.roundTripRawRestore = capturePendingRoundTripRawRestore(activeTabPath)
-    restoreTransition.richRestore = captureRawEditorPositionSnapshot(document)
+    restoreTransition.roundTripRawRestore = capturePendingRoundTripRawRestore(activeTabPath, editorRootRef?.current ?? document)
+    restoreTransition.richRestore = captureRawEditorPositionSnapshot(editorRootRef?.current ?? document)
     restoreTransition.rawRestore = null
     setPendingRawExitContent(rememberPendingRawExitContent({
       activeTabPath,
@@ -248,7 +256,8 @@ function useHandleBeforeRawEnd({
     activeTabContent,
     activeTabPath,
     onContentChange,
-    restoreTransitionRef,
+    editorRootRef,
+  restoreTransitionRef,
     rawInitialContentRef,
     rawBufferPathRef,
     rawLatestContentRef,
@@ -289,6 +298,8 @@ export function useRawModeWithFlush(
   onContentChange?: (path: string, content: string) => void,
   vaultPath?: string,
   flushPendingEditorChangeRef?: React.MutableRefObject<(() => boolean) | null>,
+  scopeKey?: string,
+  editorRootRef?: React.RefObject<HTMLElement | null>,
 ) {
   const rawLatestContentRef = useRef<string | null>(null)
   const rawInitialContentRef = useRef<string | null>(null)
@@ -330,7 +341,8 @@ export function useRawModeWithFlush(
     rawLatestContentRef,
     rawSourceContentRef,
     flushPendingEditorChangeRef,
-    restoreTransitionRef,
+    editorRootRef,
+  restoreTransitionRef,
     setRawModeContentOverride,
     vaultPath,
   })
@@ -342,7 +354,8 @@ export function useRawModeWithFlush(
     rawBufferPathRef,
     rawLatestContentRef,
     rawSourceContentRef,
-    restoreTransitionRef,
+    editorRootRef,
+  restoreTransitionRef,
     setPendingRawExitContent,
     setRawModeContentOverride,
   })
@@ -351,11 +364,13 @@ export function useRawModeWithFlush(
     activeTabPath,
     onFlushPending: handleFlushPending,
     onBeforeRawEnd: handleBeforeRawEnd,
+    scopeKey,
   })
   useEditorModePositionSync({
     activeTabPath,
     editor,
-    restoreTransitionRef,
+    editorRootRef,
+  restoreTransitionRef,
     rawMode,
   })
 

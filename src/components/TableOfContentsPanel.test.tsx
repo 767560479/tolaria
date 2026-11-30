@@ -19,6 +19,11 @@ const blocks = [
 ]
 
 describe('TableOfContentsPanel', () => {
+  it('keeps deeper headings in the outline after section demotion', () => {
+    const toc = buildTableOfContentsFromMarkdown('Title', '# Title\n## A\n### B\n#### C\n##### D\n###### E')
+    expect(toc.children[0].children[0].children[0].title).toBe('C')
+    expect(toc.children[0].children[0].children[0].children[0].children[0].title).toBe('E')
+  })
   it('builds a title-rooted H1/H2/H3 hierarchy', () => {
     const toc = buildTableOfContents(entry.title, blocks)
 

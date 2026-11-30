@@ -8,7 +8,9 @@ import type { VaultEntry } from '../types'
 import { createTranslator, type AppLocale } from '../lib/i18n'
 import { canWritePathToVault } from '../utils/vaultPathContainment'
 import { vaultPathForEntry } from '../utils/workspaces'
-import { notePathFilename, notePathsMatch } from '../utils/notePathIdentity'
+import { notePathFilename, notePathsMatch, normalizeNotePathForIdentity } from '../utils/notePathIdentity'
+import { dispatchConfirmedNoteRename } from '../utils/confirmedNoteRename'
+import { renameEditorRecovery } from '../lib/editorRecoveryRuntime'
 
 interface TabState {
   entry: VaultEntry
@@ -248,14 +250,17 @@ function useCurrentValueRef<T>(value: T) {
   return ref
 }
 
-function useRenamePathRegistry() {
+function useRenamePathRegistry(resolvedPath: string, tabsRef: MutableRefObject<TabState[]>, writableVaultPaths?: readonly string[]) {
   const renamedPathsRef = useRef<RenamedPathMap>(new Map())
   const inFlightUntitledRenameRef = useRef<InFlightRenameMap>(new Map())
 
   const registerRenamedPath = useCallback((oldPath: string, newPath: string) => {
     trackRenamedPath(renamedPathsRef.current, oldPath, newPath)
-  }, [])
-
+    const vault = vaultPathForTabPath(tabsRef.current, oldPath, resolvedPath)
+    const nextVault = [...(writableVaultPaths ?? [vault])].sort((a, b) => b.length - a.length).find(root => canWritePathToVault(newPath, root)) ?? vault
+    dispatchConfirmedNoteRename({ oldPath, newPath, oldVault: vault, newVault: nextVault })
+    void renameEditorRecovery(vault, oldPath, newPath, nextVault)
+  }, [resolvedPath, tabsRef, writableVaultPaths])
   const resolveCurrentPath = useCallback((path: string) => resolveLatestPath(renamedPathsRef.current, path), [])
   const resolvePathBeforeSave = useCallback(
     (path: string) => waitForSettledPath({
@@ -284,7 +289,7 @@ function useUntitledRenameExecutor({
   replaceEntry,
   loadModifiedFiles,
   onInternalVaultWrite,
-  renamedPathsRef,
+  registerRenamedPath,
   inFlightUntitledRenameRef,
 }: {
   resolvedPath: string
@@ -295,7 +300,7 @@ function useUntitledRenameExecutor({
   replaceEntry: AppSaveDeps['replaceEntry']
   loadModifiedFiles: AppSaveDeps['loadModifiedFiles']
   onInternalVaultWrite?: AppSaveDeps['onInternalVaultWrite']
-  renamedPathsRef: MutableRefObject<RenamedPathMap>
+  registerRenamedPath: (oldPath: string, newPath: string) => void
   inFlightUntitledRenameRef: MutableRefObject<InFlightRenameMap>
 }) {
   return useCallback(async (path: string) => {
@@ -311,7 +316,7 @@ function useUntitledRenameExecutor({
         if (!result) return path
         onInternalVaultWrite?.(path)
         onInternalVaultWrite?.(result.new_path)
-        trackRenamedPath(renamedPathsRef.current, path, result.new_path)
+        registerRenamedPath(path, result.new_path)
         await reloadAutoRenamedNote({
           oldPath: path,
           newPath: result.new_path,
@@ -341,7 +346,7 @@ function useUntitledRenameExecutor({
     replaceEntry,
     loadModifiedFiles,
     onInternalVaultWrite,
-    renamedPathsRef,
+    registerRenamedPath,
     inFlightUntitledRenameRef,
   ])
 }
@@ -398,6 +403,7 @@ function useUntitledRenameScheduler({
 
 function useUntitledRenameCoordinator({
   resolvedPath,
+  writableVaultPaths,
   tabsRef,
   activeTabPathRef,
   setTabs,
@@ -408,6 +414,7 @@ function useUntitledRenameCoordinator({
   initialH1AutoRenameEnabled,
 }: {
   resolvedPath: string
+  writableVaultPaths?: readonly string[]
   tabsRef: MutableRefObject<TabState[]>
   activeTabPathRef: MutableRefObject<string | null>
   setTabs: AppSaveDeps['setTabs']
@@ -423,7 +430,7 @@ function useUntitledRenameCoordinator({
     registerRenamedPath,
     resolveCurrentPath,
     resolvePathBeforeSave,
-  } = useRenamePathRegistry()
+  } = useRenamePathRegistry(resolvedPath, tabsRef, writableVaultPaths)
   const executeUntitledRename = useUntitledRenameExecutor({
     resolvedPath,
     tabsRef,
@@ -433,7 +440,7 @@ function useUntitledRenameCoordinator({
     replaceEntry,
     loadModifiedFiles,
     onInternalVaultWrite,
-    renamedPathsRef,
+    registerRenamedPath,
     inFlightUntitledRenameRef,
   })
   const {
@@ -445,6 +452,7 @@ function useUntitledRenameCoordinator({
   } = useUntitledRenameScheduler({ executeUntitledRename, initialH1AutoRenameEnabled })
 
   return {
+    renamedPathsRef,
     pendingUntitledRenameRef,
     cancelPendingUntitledRename,
     registerRenamedPath,
@@ -697,16 +705,20 @@ function useEditorPersistence({
   persistenceScope,
   locale,
 }: EditorPersistenceOptions) {
+  const latestContentRef = useRef(new Map<string, string>())
   const onAfterSave = useCallback(() => {
     loadModifiedFiles()
   }, [loadModifiedFiles])
 
   const onNotePersisted = useCallback((path: string, content: string) => {
     onInternalVaultWrite?.(path)
+    const current = latestContentRef.current.get(normalizeNotePathForIdentity(path))
+      ?? [...latestContentRef.current].find(([candidate]) => notePathsMatch(resolveCurrentPath(candidate), path))?.[1]
+    if (current !== undefined && current !== content) return
     clearUnsaved(path)
     if (path.endsWith('.yml')) reloadViews?.()
     scheduleUntitledRename(path, content)
-  }, [clearUnsaved, onInternalVaultWrite, reloadViews, scheduleUntitledRename])
+  }, [clearUnsaved, onInternalVaultWrite, reloadViews, scheduleUntitledRename, resolveCurrentPath])
 
   const {
     handleSave: handleSaveRaw,
@@ -732,6 +744,7 @@ function useEditorPersistence({
     if (!canWritePathToVault(currentPath, persistenceScope)) return
     refreshPendingUntitledRename(currentPath, content)
     trackUnsaved?.(currentPath)
+    latestContentRef.current.set(normalizeNotePathForIdentity(currentPath), content)
     handleContentChangeRaw(currentPath, content)
   }, [handleContentChangeRaw, persistenceScope, refreshPendingUntitledRename, resolveCurrentPath, trackUnsaved])
 
@@ -861,20 +874,62 @@ export function useAppSave({
   const canPersist = resolvedPath.trim().length > 0
   const { tabsRef, activeTabPathRef, unsavedPathsRef } = useAppSaveStateRefs({ tabs, activeTabPath, unsavedPaths })
   const {
-    pendingUntitledRenameRef, cancelPendingUntitledRename, registerRenamedPath,
+    renamedPathsRef, pendingUntitledRenameRef, cancelPendingUntitledRename, registerRenamedPath,
     resolveCurrentPath, resolvePathBeforeSave, flushPendingUntitledRename,
     refreshPendingUntitledRename, scheduleUntitledRename,
   } = useUntitledRenameCoordinator({
-    resolvedPath, tabsRef, activeTabPathRef, setTabs, handleSwitchTab,
+    resolvedPath, writableVaultPaths, tabsRef, activeTabPathRef, setTabs, handleSwitchTab,
     replaceEntry, loadModifiedFiles, onInternalVaultWrite, initialH1AutoRenameEnabled,
   })
-  const { handleSaveRaw, handleContentChange, savePendingForPath, savePending } = useEditorPersistence({
+  const { handleSaveRaw: persistSave, handleContentChange: persistChange, savePendingForPath: persistPath, savePending: persistAll } = useEditorPersistence({
     updateEntry, setTabs, setToastMessage, loadModifiedFiles, trackUnsaved,
     clearUnsaved, onInternalVaultWrite, reloadViews, refreshPendingUntitledRename, scheduleUntitledRename,
     resolveCurrentPath, resolvePathBeforeSave, canPersist,
     persistenceScope: writableVaultPaths && writableVaultPaths.length > 0 ? writableVaultPaths : resolvedPath,
     locale,
   })
+
+  const retirementRef = useRef<Promise<void> | null>(null)
+  const retirementAliasesRef = useRef<Array<[string, string]>>([])
+  const stagedChangesRef = useRef(new Map<string, string>())
+  const confirmedAliases = useCallback(() => [...renamedPathsRef.current].filter(([oldPath, target]) =>
+    !notePathsMatch(activeTabPathRef.current, oldPath)
+    && !tabsRef.current.some(tab => notePathsMatch(tab.entry.path, oldPath))
+    && tabsRef.current.some(tab => notePathsMatch(tab.entry.path, target))), [renamedPathsRef, activeTabPathRef, tabsRef])
+  const retireAliases = useCallback((): Promise<void> => {
+    if (retirementRef.current) return retirementRef.current
+    const aliases = retirementAliasesRef.current.length ? retirementAliasesRef.current : confirmedAliases()
+    if (!aliases.length) return Promise.resolve()
+    retirementAliasesRef.current = aliases
+    const operation = persistAll().then(() => {
+      for (const [oldPath, target] of aliases) {
+        if (renamedPathsRef.current.get(oldPath) === target) renamedPathsRef.current.delete(oldPath)
+      }
+      retirementAliasesRef.current = []
+      for (const [path, content] of stagedChangesRef.current) persistChange(path, content)
+      stagedChangesRef.current.clear()
+    })
+    retirementRef.current = operation
+    void operation.finally(() => { if (retirementRef.current === operation) retirementRef.current = null }).catch(() => {})
+    return operation
+  }, [confirmedAliases, persistAll, persistChange, renamedPathsRef])
+  useEffect(() => { void retireAliases().catch(error => {
+    setToastMessage(createTranslator(locale)('save.error.failed', { error: String(error) }))
+  }) }, [tabs, activeTabPath, retireAliases, setToastMessage, locale])
+  const handleContentChange = useCallback((path: string, content: string) => {
+    if (!retirementRef.current && !retirementAliasesRef.current.length && !confirmedAliases().length) { persistChange(path, content); return }
+    if (!canWritePathToVault(path, writableVaultPaths ?? resolvedPath)) return
+    stagedChangesRef.current.set(path, content)
+    trackUnsaved?.(path)
+    setTabs(previous => previous.map(tab => notePathsMatch(tab.entry.path, path) ? { ...tab, content } : tab))
+    void retireAliases().catch(() => {})
+  }, [confirmedAliases, persistChange, writableVaultPaths, resolvedPath, trackUnsaved, setTabs, retireAliases])
+  const savePending = useCallback(async () => { await retireAliases(); return persistAll() }, [retireAliases, persistAll])
+  const savePendingForPath = useCallback(async (path: string) => { await retireAliases(); return persistPath(path) }, [retireAliases, persistPath])
+  const handleSaveRaw = useCallback(async (...args: Parameters<typeof persistSave>) => {
+    await retireAliases()
+    return persistSave(...args)
+  }, [retireAliases, persistSave])
   const replaceRenamedEntry = useReplaceRenamedEntry({ registerRenamedPath, replaceEntry })
   const { handleFilenameRename, handleSave, handleTitleSync, flushBeforeAction } = useAppSaveHandlers({
     contentChangeRef, handleContentChange, canPersist, cancelPendingUntitledRename,
