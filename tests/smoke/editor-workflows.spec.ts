@@ -21,6 +21,7 @@ async function openNote(page: Page, title: string): Promise<void> {
   await palette.getByPlaceholder('Search notes...').fill(title)
   await palette.getByText(title, { exact: true }).first().click()
   await expect(palette).toBeHidden()
+  await expect(page.locator('.bn-editor').getByRole('heading', { name: title, exact: true })).toBeVisible({ timeout: 30_000 })
 }
 
 test.beforeEach(async ({ page }, info) => {
