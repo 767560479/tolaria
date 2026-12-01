@@ -1,4 +1,4 @@
-type TocLevel = 1 | 2 | 3
+type TocLevel = 1 | 2 | 3 | 4 | 5 | 6
 
 interface TocInlineText {
   type?: string
@@ -54,7 +54,7 @@ export interface TocItem {
 }
 
 function isTocLevel(value: number | undefined): value is TocLevel {
-  return value === 1 || value === 2 || value === 3
+  return value === 1 || value === 2 || value === 3 || value === 4 || value === 5 || value === 6
 }
 
 function headingText(block: TocBlock): string {
@@ -190,7 +190,7 @@ function closesCodeFence(line: string, codeFence: MarkdownCodeFence): boolean {
 }
 
 function parseMarkdownHeading(line: string): MarkdownHeading | null {
-  const match = line.match(/^(#{1,3})\s+(.+?)\s*#*\s*$/)
+  const match = line.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/)
   if (!match) return null
   const title = stripInlineMarkdown({ text: match.at(2)! })
   return title.length > 0

@@ -27,6 +27,17 @@ describe('useRawMode', () => {
     )
   }
 
+  it('keeps scoped panes independent from each other and shared preferences', async () => {
+    const a = renderHook(() => useRawMode({ activeTabPath: '/a.md', scopeKey: 'a' }))
+    const b = renderHook(() => useRawMode({ activeTabPath: '/b.md', scopeKey: 'b' }))
+    await act(async () => { await a.result.current.handleToggleRaw() })
+    expect(a.result.current.rawMode).toBe(true)
+    expect(b.result.current.rawMode).toBe(false)
+    expect(store.getVaultConfig().editor_mode).not.toBe('raw')
+    act(() => { store.updateVaultConfigField('editor_mode', 'raw') })
+    expect(b.result.current.rawMode).toBe(false)
+  })
+
   it('starts with raw mode off', () => {
     const { result } = renderRawHook()
     expect(result.current.rawMode).toBe(false)

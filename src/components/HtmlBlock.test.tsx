@@ -1,9 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { APP_COMMAND_EVENT_NAME, APP_COMMAND_IDS } from '../hooks/appCommandDispatcher'
 import { HTML_BLOCK_DEFAULT_HEIGHT, HTML_BLOCK_TYPE, type HtmlBlockScripts } from '../utils/htmlBlockMarkdown'
 import { HtmlBlock, type HtmlBlockEditor, type HtmlBlockProps } from './HtmlBlock'
 import { VaultExpressionProvider } from './VaultExpressionContext'
+
+vi.mock('../hooks/useAppPreferences', () => ({ useAppLocale: () => 'en' }))
 
 vi.mock('../utils/clipboardText', () => ({
   writeClipboardText: vi.fn().mockResolvedValue(undefined),
@@ -43,11 +45,21 @@ function renderHtmlBlock(initialProps: HtmlBlockTestProps, currentContent = '') 
 }
 
 describe('HtmlBlock', () => {
-  it('does not expose inline source editing for empty slash-inserted blocks', () => {
+  it('keeps source editing closed until the user requests it', () => {
     renderHtmlBlock({ height: HTML_BLOCK_DEFAULT_HEIGHT, html: '' })
 
     expect(screen.queryByLabelText('HTML source')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Edit source' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit source' })).toBeInTheDocument()
+  })
+
+  it('edits source in place without switching the whole note to raw mode', async () => {
+    const { editor } = renderHtmlBlock({ height: HTML_BLOCK_DEFAULT_HEIGHT, html: '<p>original</p>' })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit source' }))
+    fireEvent.change(screen.getByTestId('source-block-input'), { target: { value: '<p>changed</p>' } })
+    expect(editor.updateBlock).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('source-block-apply'))
+    expect(editor.updateBlock).toHaveBeenCalledWith('html-block', expect.objectContaining({ props: expect.objectContaining({ html: '<p>changed</p>', scripts: 'blocked' }) }))
+    await waitFor(() => expect(screen.queryByTestId('source-block-input')).not.toBeInTheDocument())
   })
 
   it('renders sanitized HTML in an iframe without script or same-origin sandbox permissions', () => {
@@ -125,7 +137,7 @@ describe('HtmlBlock', () => {
 
     expect(screen.getByRole('region', { name: 'Sandboxed HTML block preview' })).toBeTruthy()
     expect(screen.getByRole('toolbar', { name: 'HTML block actions' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Edit source' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit source' })).toBeInTheDocument()
   })
 
   it('routes blocked markup fixes to the raw editor instead of inline editing', () => {

@@ -18,6 +18,12 @@ export function dispatchEditorFindAvailability(enabled: boolean): void {
   ))
 }
 
+export function syncEditorFindAvailability(): void {
+  const activeElement = document.activeElement
+  dispatchEditorFindAvailability(activeElement instanceof Element
+    && activeElement.closest('[data-editor-find-scope="true"]') !== null)
+}
+
 export function readEditorFindAvailability(event: Event): boolean | null {
   if (!(event instanceof CustomEvent) || !isAvailabilityDetail(event.detail)) return null
   return event.detail.enabled

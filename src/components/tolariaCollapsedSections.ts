@@ -834,6 +834,25 @@ export function toggleCollapsedHeading(
   store.emit()
 }
 
+export function setAllHeadingSectionsCollapsed(editor: TolariaBlockNoteEditor, collapsed: boolean) {
+  const store = collapsedHeadingStore(editor)
+  const next = new Set(store.collapsedHeadingIds)
+  const visit = (blocks: readonly CollapsibleBlock[]) => {
+    for (const block of blocks) {
+      const level = blockHeadingLevel(block)
+      if (level !== null && typeof block.id === 'string') {
+        if (collapsed && level > 1) next.add(block.id)
+        else next.delete(block.id)
+      }
+      if (block.children) visit(block.children)
+    }
+  }
+  visit(editor.document)
+  store.collapsedHeadingIds = next
+  applyCollapsedHeadingToggleRendering({ editor, store })
+  store.emit()
+}
+
 export function useCollapsedHeadingRendering(editor: TolariaBlockNoteEditor) {
   useLayoutEffect(() => {
     const store = collapsedHeadingStore(editor)

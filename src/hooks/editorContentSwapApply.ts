@@ -17,6 +17,8 @@ export const PROGRESSIVE_INITIAL_BLOCK_APPLY_CHUNK_SIZE = 48
 export const PROGRESSIVE_BLOCK_APPLY_CHUNK_SIZE = 120
 
 interface AppliedEditorContentCommit {
+  editor: ReturnType<typeof useCreateBlockNote>
+  shouldAbort?: () => boolean
   editorContentPathRef: EditorContentPathRef
   scrollTop: number
   suppressChangeRef: MutableRefObject<boolean>
@@ -271,20 +273,25 @@ function commitAppliedEditorContent(
   shouldAbort?: () => boolean,
 ) {
   const {
+    editor,
     editorContentPathRef,
     scrollTop,
     suppressChangeRef,
     targetPath,
   } = options
+  const tiptap = editor._tiptapEditor
+  const appliedDocument = tiptap?.state?.doc
 
   requestNextFrame(() => {
-    if (shouldAbort?.()) {
+    if (shouldAbort?.() || options.shouldAbort?.()) {
       onCommitted?.()
       return
     }
+    const stableView = !tiptap?.isDestroyed && tiptap?.state?.doc === appliedDocument
+    if (!stableView && !shouldAbort && !options.shouldAbort) return
     editorContentPathRef.current = targetPath
-    const scrollEl = document.querySelector(EDITOR_CONTAINER_SELECTOR)
-    if (scrollEl) scrollEl.scrollTop = scrollTop
+    const scrollEl = editor.domElement?.closest(EDITOR_CONTAINER_SELECTOR)
+    if (stableView && scrollEl) scrollEl.scrollTop = scrollTop
     onCommitted?.()
     suppressChangeRef.current = false
   })

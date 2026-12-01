@@ -66,6 +66,8 @@ fn serve_replies(listener: TcpListener, replies: Vec<(u16, Value)>) -> Vec<(Vec<
                 Err(error) => panic!("Failed to accept model request: {error}"),
             }
         };
+        // Windows accepted sockets inherit the listener's nonblocking mode.
+        stream.set_nonblocking(false).unwrap();
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();

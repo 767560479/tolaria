@@ -162,13 +162,16 @@ jobs:
           node-version: "22"
           cache: pnpm
 
+      - name: Verify release commit binding
+        run: node --test scripts/release-workflow-target.test.mjs
+
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: x86_64-pc-windows-msvc
 
       - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: "./src-tauri -> target"
           shared-key: windows-nsis-release
@@ -237,6 +240,7 @@ jobs:
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: Tolaria ${{ steps.ver.outputs.display_version }} (Windows)
           prerelease: ${{ steps.ver.outputs.prerelease == 'true' }}
           generate_release_notes: true

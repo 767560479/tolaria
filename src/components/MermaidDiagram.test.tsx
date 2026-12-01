@@ -4,6 +4,8 @@ import { APP_COMMAND_EVENT_NAME, APP_COMMAND_IDS } from '../hooks/appCommandDisp
 import { RUNTIME_STYLE_NONCE } from '../lib/runtimeStyleNonce'
 import { MermaidDiagram } from './MermaidDiagram'
 
+vi.mock('../hooks/useAppPreferences', () => ({ useAppLocale: () => 'en' }))
+
 const REPORTED_GANTT_DIAGRAM = [
   'gantt',
   '    title Project Plan',

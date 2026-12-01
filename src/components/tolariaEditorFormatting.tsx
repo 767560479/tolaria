@@ -1,3 +1,4 @@
+import { SelectionAiButton, SelectionAiController } from './SelectionAiController'
 import {
   FormattingToolbar,
   getFormattingToolbarItems,
@@ -727,10 +728,13 @@ export function TolariaFormattingToolbar({
   locale?: AppLocale
   vaultPath?: string
 } = {}) {
-  return <FormattingToolbar>{getTolariaFormattingToolbarItems(vaultPath, locale)}</FormattingToolbar>
+  return <FormattingToolbar>{getTolariaFormattingToolbarItems(vaultPath, locale)}<SelectionAiButton locale={locale} /></FormattingToolbar>
 }
 
 export function TolariaFormattingToolbarController(props: {
+  notePath?: string;
+  vaultPath?: string;
+  locale?: AppLocale;
   formattingToolbar?: FC<FormattingToolbarProps>;
   floatingUIOptions?: FloatingUIOptions;
 }) {
@@ -844,6 +848,7 @@ export function TolariaFormattingToolbarController(props: {
   const Component = props.formattingToolbar || TolariaFormattingToolbar
 
   return (
+    <SelectionAiController editor={editor} identity={`${props.vaultPath ?? ""}:${props.notePath ?? ""}`} locale={props.locale}>
     <PositionPopover position={position} {...floatingUIOptions}>
       {shouldRenderFloatingToolbar && (
         <div
@@ -873,5 +878,6 @@ export function TolariaFormattingToolbarController(props: {
         </div>
       )}
     </PositionPopover>
+    </SelectionAiController>
   )
 }

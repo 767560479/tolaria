@@ -29,7 +29,7 @@ import type { VaultEntry } from '../types'
 import { createTolariaCodeBlockOptions } from './codeBlockOptions'
 import { HtmlBlock } from './HtmlBlock'
 import { NoteTitleIcon } from './NoteTitleIcon'
-import { MermaidDiagram } from './MermaidDiagram'
+import { MermaidBlockEditor } from './MermaidBlockEditor'
 import { SafeHtmlSpan } from './SafeMarkup'
 import { updateTldrawBlockPropsSafely } from './tldrawBlockProps'
 import { useExternalMediaPreview } from '../utils/mediaPreviewRuntime'
@@ -332,10 +332,7 @@ const MermaidBlock = createReactBlockSpec(
     runsBefore: ['codeBlock'],
     parse: readMermaidPreElement,
     render: (props) => (
-      <MermaidDiagram
-        diagram={props.block.props.diagram}
-        source={props.block.props.source}
-      />
+      <MermaidBlockEditor block={props.block} editor={props.editor} />
     ),
   },
 )

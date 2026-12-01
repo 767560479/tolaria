@@ -25,10 +25,12 @@ export function createEditorModeRestoreTransition(): EditorModeRestoreTransition
 
 function useRawEditorRestoreEffect({
   activeTabPath,
+  editorRootRef,
   restoreTransitionRef,
   rawMode,
 }: {
   activeTabPath: string | null
+  editorRootRef?: React.RefObject<HTMLElement | null>
   restoreTransitionRef: React.MutableRefObject<EditorModeRestoreTransition>
   rawMode: boolean
 }) {
@@ -42,7 +44,7 @@ function useRawEditorRestoreEffect({
     const tryRestore = () => {
       const pendingState = restoreTransitionRef.current.rawRestore
       if (!pendingState) return
-      if (restoreCodeMirrorView(document, pendingState)) {
+      if (restoreCodeMirrorView(editorRootRef?.current ?? document, pendingState)) {
         restoreTransitionRef.current.rawRestore = null
         return
       }
@@ -58,17 +60,19 @@ function useRawEditorRestoreEffect({
         window.cancelAnimationFrame(frame)
       }
     }
-  }, [activeTabPath, restoreTransitionRef, rawMode])
+  }, [activeTabPath, editorRootRef, restoreTransitionRef, rawMode])
 }
 
 function useBlockNoteRestoreEffect({
   activeTabPath,
   editor,
+  editorRootRef,
   restoreTransitionRef,
   rawMode,
 }: {
   activeTabPath: string | null
   editor: ReturnType<typeof useCreateBlockNote>
+  editorRootRef?: React.RefObject<HTMLElement | null>
   restoreTransitionRef: React.MutableRefObject<EditorModeRestoreTransition>
   rawMode: boolean
 }) {
@@ -101,7 +105,7 @@ function useBlockNoteRestoreEffect({
         restoreFrame = 0
         if (canceled) return
 
-        restoreBlockNoteView(editor, pendingSnapshot, document)
+        restoreBlockNoteView(editor, pendingSnapshot, editorRootRef?.current ?? document)
         restoreTransitionRef.current.roundTripRawRestore = null
         restoreTransitionRef.current.richRestore = null
       })
@@ -112,20 +116,22 @@ function useBlockNoteRestoreEffect({
       cancelPendingRestore()
       window.removeEventListener('laputa:editor-tab-swapped', handleEditorTabSwapped)
     }
-  }, [activeTabPath, editor, restoreTransitionRef, rawMode])
+  }, [activeTabPath, editor, editorRootRef, restoreTransitionRef, rawMode])
 }
 
 export function useEditorModePositionSync({
   activeTabPath,
   editor,
+  editorRootRef,
   restoreTransitionRef,
   rawMode,
 }: {
   activeTabPath: string | null
   editor: ReturnType<typeof useCreateBlockNote>
+  editorRootRef?: React.RefObject<HTMLElement | null>
   restoreTransitionRef: React.MutableRefObject<EditorModeRestoreTransition>
   rawMode: boolean
 }) {
-  useRawEditorRestoreEffect({ activeTabPath, restoreTransitionRef, rawMode })
-  useBlockNoteRestoreEffect({ activeTabPath, editor, restoreTransitionRef, rawMode })
+  useRawEditorRestoreEffect({ activeTabPath, editorRootRef, restoreTransitionRef, rawMode })
+  useBlockNoteRestoreEffect({ activeTabPath, editor, editorRootRef, restoreTransitionRef, rawMode })
 }

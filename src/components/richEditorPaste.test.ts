@@ -77,7 +77,7 @@ describe('handleRichEditorPaste', () => {
       'text/plain': 'Intro',
     })
     const editor = {
-      document: [{ id: 'image-1', type: 'image', props: { url: 'https://example.com/photo.png' } }],
+      document: [] as Array<{ id: string; type: string; props: { url: string } }>,
       pasteText: vi.fn(() => true),
       updateBlock(blockId: string, update: { props: { url: string } }) {
         expect(this).toBe(editor)
@@ -85,6 +85,10 @@ describe('handleRichEditorPaste', () => {
       },
     }
     context.editor = editor
+    context.defaultPasteHandler = vi.fn(() => {
+      editor.document.push({ id: 'image-1', type: 'image', props: { url: 'https://example.com/photo.png' } })
+      return true
+    })
     const handler = createRichEditorPasteHandler({
       getVaultPath: () => '/vault',
       importImages,

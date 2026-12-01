@@ -625,3 +625,13 @@ body.mac-chrome .app:not(:has(.app__sidebar)):not(:has(.app__note-list)) .breadc
 .tolaria-callout__body[hidden] {
   display: none;
 }
+
+/* Focus presentation is transient: mounted panels retain their own state. */
+.editor[data-writing-focus="true"] [data-editor-navigation],
+.editor[data-writing-focus="true"] [data-editor-auxiliary],
+.app:has(.editor[data-writing-focus="true"]) > .app__sidebar,
+.app:has(.editor[data-writing-focus="true"]) > .app__note-list,
+.app:has(.editor[data-writing-focus="true"]) > .app__sidebar + .cursor-col-resize,
+.app:has(.editor[data-writing-focus="true"]) > .app__note-list + .cursor-col-resize {
+  display: none;
+}

@@ -1,16 +1,17 @@
 import type React from 'react'
-import { lazy, Suspense, useCallback, useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { translate, type AppLocale } from '../../lib/i18n'
 import type { VaultEntry } from '../../types'
 import { useEditorFocusScope } from '../../hooks/editorFocusOwnership'
-import { dispatchEditorFindAvailability } from '../../utils/editorFindEvents'
+import { dispatchEditorFindAvailability, syncEditorFindAvailability } from '../../utils/editorFindEvents'
 import { DiffView } from '../DiffView'
 import { BreadcrumbBar } from '../BreadcrumbBar'
 import { HtmlFilePreview } from '../HtmlFilePreview'
 import { ArchivedNoteBanner } from '../ArchivedNoteBanner'
 import { ConflictNoteBanner } from '../ConflictNoteBanner'
 import { RawEditorView } from '../RawEditorView'
+import { RichEditorFindBar } from '../RichEditorFindBar'
 import { SingleEditorView } from '../SingleEditorView'
 import type { useEditorContentModel } from './useEditorContentModel'
 
@@ -468,14 +469,7 @@ function EditorFindScope({
 }) {
   const scopeRef = useRef<HTMLDivElement | null>(null)
   useEditorFocusScope(scopeRef)
-  const syncAvailability = useCallback(() => {
-    const activeElement = document.activeElement
-    const enabled = activeElement instanceof Node
-      && scopeRef.current?.contains(activeElement) === true
-    dispatchEditorFindAvailability(enabled)
-  }, [])
-
-  useEffect(() => () => dispatchEditorFindAvailability(false), [])
+  useEffect(() => () => { requestAnimationFrame(syncEditorFindAvailability) }, [])
 
   return (
     <div
@@ -483,7 +477,7 @@ function EditorFindScope({
       className={className}
       data-editor-find-scope="true"
       onFocusCapture={() => dispatchEditorFindAvailability(true)}
-      onBlurCapture={() => requestAnimationFrame(syncAvailability)}
+      onBlurCapture={() => requestAnimationFrame(syncEditorFindAvailability)}
       style={style}
     >
       {children}
@@ -578,6 +572,9 @@ export function EditorContentLayout(model: EditorContentModel) {
             vaultPath={vaultPath}
             locale={locale}
           />
+          {showEditor && !effectiveRawMode && !diffMode && !isSheet && !isHtmlPreview && richEditorContentReady && (
+            <RichEditorFindBar key={path} editor={editor._tiptapEditor} path={path} request={findRequest} readOnly={isDeletedPreview} locale={locale} />
+          )}
           <EditorCanvas
             showEditor={showEditor}
             isHtmlPreview={isHtmlPreview}

@@ -1032,4 +1032,105 @@ describe('useAppSave', () => {
 
     expect(deps.handleRenameFilename).toHaveBeenCalledOnce()
   })
+
+  it('keeps a recreated old filename separate after draining captured pre-rename work', async () => {
+    vi.mocked(isTauri).mockReturnValue(true)
+    const oldPath = '/vault/a.md'
+    const renamedPath = '/vault/a2.md'
+    let tabs = [{ entry: makeEntry(oldPath), content: 'original' }]
+    let activeTabPath = oldPath
+    const { result, rerender } = renderHook(() => useAppSave({ ...deps, tabs, activeTabPath, initialH1AutoRenameEnabled: false }))
+    act(() => result.current.handleContentChange(oldPath, 'captured old edit'))
+    act(() => result.current.trackRenamedPath(oldPath, renamedPath))
+    tabs = [{ entry: makeEntry(renamedPath), content: 'captured old edit' }]
+    activeTabPath = renamedPath
+    await act(async () => { rerender(); await result.current.savePending() })
+    expect(invoke).toHaveBeenCalledWith('save_note_content', { path: renamedPath, content: 'captured old edit' })
+    tabs = [...tabs, { entry: makeEntry(oldPath), content: 'new file' }]
+    activeTabPath = oldPath
+    rerender()
+    act(() => {
+      result.current.handleContentChange(oldPath, 'new A content')
+      result.current.handleContentChange(renamedPath, 'A2 content')
+    })
+    await act(async () => { await result.current.savePending() })
+    expect(invoke).toHaveBeenCalledWith('save_note_content', { path: oldPath, content: 'new A content' })
+    expect(invoke).toHaveBeenCalledWith('save_note_content', { path: renamedPath, content: 'A2 content' })
+    expect(invoke).not.toHaveBeenCalledWith('save_note_content', { path: renamedPath, content: 'new A content' })
+  })
+  it('stages edits to both identities while captured renamed work is in flight', async () => {
+    vi.mocked(isTauri).mockReturnValue(true)
+    const pending = createDeferred<void>()
+    vi.mocked(invoke).mockImplementation(async (command) => {
+      if (command === 'save_note_content') await pending.promise
+      return undefined
+    })
+    const oldPath = '/vault/a.md'
+    const renamedPath = '/vault/a2.md'
+    let tabs = [{ entry: makeEntry(oldPath), content: 'original' }]
+    let activeTabPath = oldPath
+    const { result, rerender } = renderHook(() => useAppSave({ ...deps, tabs, activeTabPath, initialH1AutoRenameEnabled: false }))
+    act(() => result.current.handleContentChange(oldPath, 'captured'))
+    act(() => result.current.trackRenamedPath(oldPath, renamedPath))
+    tabs = [{ entry: makeEntry(renamedPath), content: 'captured' }]
+    activeTabPath = renamedPath
+    await act(async () => { rerender(); await Promise.resolve() })
+    tabs = [...tabs, { entry: makeEntry(oldPath), content: 'new file' }]
+    activeTabPath = oldPath
+    rerender()
+    act(() => {
+      result.current.handleContentChange(oldPath, 'distinct new note')
+      result.current.handleContentChange(renamedPath, 'latest renamed note')
+    })
+    expect(deps.trackUnsaved).toHaveBeenCalledWith(oldPath)
+    expect(invoke).not.toHaveBeenCalledWith('save_note_content', { path: renamedPath, content: 'distinct new note' })
+    await act(async () => { pending.resolve(); await result.current.savePending() })
+    expect(invoke).toHaveBeenCalledWith('save_note_content', { path: renamedPath, content: 'captured' })
+    expect(invoke).toHaveBeenCalledWith('save_note_content', { path: oldPath, content: 'distinct new note' })
+    expect(invoke).toHaveBeenCalledWith('save_note_content', { path: renamedPath, content: 'latest renamed note' })
+    vi.mocked(invoke).mockResolvedValue(undefined)
+  })
+  it('retries failed retirement after recreating the old filename', async () => {
+    vi.mocked(isTauri).mockReturnValue(true)
+    let rejectDrain!: (error: Error) => void
+    const drain = new Promise<void>((_, reject) => { rejectDrain = reject })
+    vi.mocked(invoke).mockImplementation(async (command) => {
+      if (command === 'save_note_content') await drain
+      return undefined
+    })
+    const oldPath = '/vault/a.md'
+    const renamedPath = '/vault/a2.md'
+    let tabs = [{ entry: makeEntry(oldPath), content: 'original' }]
+    let activeTabPath = oldPath
+    const { result, rerender } = renderHook(() => useAppSave({ ...deps, tabs, activeTabPath, initialH1AutoRenameEnabled: false }))
+    act(() => result.current.handleContentChange(oldPath, 'captured'))
+    act(() => result.current.trackRenamedPath(oldPath, renamedPath))
+    tabs = [{ entry: makeEntry(renamedPath), content: 'captured' }]
+    activeTabPath = renamedPath
+    await act(async () => { rerender(); await Promise.resolve() })
+    tabs = [...tabs, { entry: makeEntry(oldPath), content: 'new file' }]
+    activeTabPath = oldPath
+    rerender()
+    act(() => {
+      result.current.handleContentChange(oldPath, 'distinct new note')
+      result.current.handleContentChange(renamedPath, 'latest renamed note')
+    })
+    expect(deps.trackUnsaved).toHaveBeenCalledWith(oldPath)
+    expect(invoke).not.toHaveBeenCalledWith('save_note_content', { path: renamedPath, content: 'distinct new note' })
+    await act(async () => {
+      const failed = result.current.savePending()
+      rejectDrain(new Error('disk unavailable'))
+      await expect(failed).rejects.toThrow('disk unavailable')
+    })
+    vi.mocked(invoke).mockResolvedValue(undefined)
+    await act(async () => { await result.current.savePending() })
+    expect(invoke).toHaveBeenCalledWith('save_note_content', { path: renamedPath, content: 'captured' })
+    expect(invoke).toHaveBeenCalledWith('save_note_content', { path: oldPath, content: 'distinct new note' })
+    expect(invoke).toHaveBeenCalledWith('save_note_content', { path: renamedPath, content: 'latest renamed note' })
+    act(() => result.current.handleContentChange(oldPath, 'subsequent A edit'))
+    await act(async () => { await result.current.savePending() })
+    expect(invoke).toHaveBeenCalledWith('save_note_content', { path: oldPath, content: 'subsequent A edit' })
+    expect(invoke).not.toHaveBeenCalledWith('save_note_content', { path: renamedPath, content: 'subsequent A edit' })
+  })
+
 })

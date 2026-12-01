@@ -15,6 +15,7 @@ import { TableOfContentsPanel } from './TableOfContentsPanel'
 interface EditorRightPanelProps {
   showAIChat?: boolean
   showTableOfContents?: boolean
+  allowSectionEditing?: boolean
   inspectorCollapsed: boolean
   inspectorWidth: number
   editor: ReturnType<typeof useCreateBlockNote>
@@ -164,7 +165,7 @@ function usePersistentAiPanelController({
 }
 
 export function EditorRightPanel({
-  showAIChat, showTableOfContents, inspectorCollapsed, inspectorWidth,
+  showAIChat, showTableOfContents, allowSectionEditing = false, inspectorCollapsed, inspectorWidth,
   editor,
   defaultAiAgent = DEFAULT_AI_AGENT, defaultAiTarget, defaultAiAgentReadiness, defaultAiAgentReady = true,
   onUnsupportedAiPaste,
@@ -250,6 +251,7 @@ export function EditorRightPanel({
           locale={locale}
           onClose={() => onToggleTableOfContents?.()}
           sourceContent={inspectorContent}
+          sectionEditor={allowSectionEditing ? editor : undefined}
         />
       </div>
     )
