@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { EditorTabBar } from './EditorTabBar'
 import type { Tab } from '../hooks/useTabManagement'
 import type { VaultEntry } from '../types'
+import { Button } from './ui/button'
 
 function tab(path: string, filename = path): Tab {
   return {
@@ -12,6 +13,13 @@ function tab(path: string, filename = path): Tab {
 }
 
 describe('EditorTabBar', () => {
+  it('keeps toolbar actions available alongside scrollable tabs', () => {
+    const onFocus = vi.fn()
+    render(<EditorTabBar tabs={[tab('a.md')]} activeTabPath="a.md" onSelectTab={vi.fn()} onCloseTab={vi.fn()} actions={<Button onClick={onFocus}>Focus</Button>} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Focus' }))
+    expect(onFocus).toHaveBeenCalledOnce()
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('a.md')
+  })
   it('renders open filenames and switches or closes tabs', () => {
     const onSelectTab = vi.fn()
     const onCloseTab = vi.fn()

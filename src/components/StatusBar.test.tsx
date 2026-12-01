@@ -752,6 +752,15 @@ describe('StatusBar', () => {
     expect(screen.getByText('History')).toBeInTheDocument()
   })
 
+  it('marks the open History action as pressed and offers to close it', () => {
+    const onClickPulse = vi.fn()
+    render(<StatusBar noteCount={100} vaultPath="/Users/luca/Laputa" vaults={vaults} onSwitchVault={vi.fn()} onClickPulse={onClickPulse} historyOpen />)
+    const history = screen.getByRole('button', { name: 'Close History' })
+    expect(history).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(history)
+    expect(onClickPulse).toHaveBeenCalledOnce()
+  })
+
   it('calls onClickPulse when clicking History badge', () => {
     const onClickPulse = vi.fn()
     render(<StatusBar noteCount={100} vaultPath="/Users/luca/Laputa" vaults={vaults} onSwitchVault={vi.fn()} isGitVault onClickPulse={onClickPulse} />)

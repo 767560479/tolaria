@@ -1089,7 +1089,7 @@ Managed by `useSettings` hook and `SettingsPanel` component. `theme_mode` is ins
 | --- | --- |
 | `editorSaveQueue` | Per-vault/note revision ordering; no concurrent writes to the same note; older acknowledgements cannot erase newer pending edits. |
 | `editorRecoveryStore` / `editorRecoveryRuntime` | Bounded, atomic local revision journal and best-effort status notifications. Markdown files remain authoritative. |
-| `EditorRecoveryPanel` | Preview/restore/discard history, preserve the current buffer before restore, retry/copy/save a recovery copy after failed local writes. |
+| `EditorRecoveryPanel` | Preview/restore/discard history, preserve the current buffer before restore, retry/copy/save a recovery copy after failed local writes; exposes controlled dialog state so the note breadcrumb toolbar can own the trigger. |
 | `SplitEditor` / `editorSplitState` | Stable pane ownership, distinct note assignment, focused command delegates, all-pane flush routing and transient focus presentation. |
 | `confirmedNoteRename` | Local confirmed old/new path and vault identity notification; never infer identity from note content. |
 | `richEditorFind` / `RichEditorFindBar` | Match native text ranges within structural boundaries; case/regex/fixed-selection search and undoable replacement. |

@@ -40,6 +40,7 @@ type BreadcrumbActions = Pick<
   | 'onCopyDeepLink'
   | 'onCopyGitUrl'
   | 'onExportPdf'
+  | 'onOpenLocalHistory'
   | 'onDeleteNote'
   | 'onArchiveNote'
   | 'onUnarchiveNote'
@@ -204,6 +205,7 @@ function ActiveTabBreadcrumb({
       onCopyDeepLink={actions.onCopyDeepLink}
       onCopyGitUrl={actions.onCopyGitUrl}
       onExportPdf={actions.onExportPdf}
+      onOpenLocalHistory={actions.onOpenLocalHistory}
       onDelete={bindPath(actions.onDeleteNote, path)}
       onArchive={bindPath(actions.onArchiveNote, path)}
       onUnarchive={bindPath(actions.onUnarchiveNote, path)}
@@ -272,6 +274,7 @@ function buildBreadcrumbActions(model: EditorContentModel): BreadcrumbActions {
     onCopyDeepLink: model.onCopyDeepLink,
     onCopyGitUrl: model.onCopyGitUrl,
     onExportPdf: model.onExportPdf,
+    onOpenLocalHistory: model.onOpenLocalHistory,
     onDeleteNote: model.onDeleteNote,
     onArchiveNote: model.onArchiveNote,
     onUnarchiveNote: model.onUnarchiveNote,

@@ -502,6 +502,7 @@ Tolaria no longer implements provider-specific OAuth or remote-repository APIs. 
 - Files have status icons (added/modified/deleted) and are clickable to open in editor
 - Links to GitHub commits when `githubUrl` is available
 - Infinite scroll pagination (20 commits per page) via Intersection Observer
+- The History status-bar action toggles the Pulse filter and restores the previous list selection; the Pulse header exposes the same close action for mouse users.
 
 Backend: `get_vault_pulse` Tauri command parses `git log` with `--name-status`.
 
@@ -1016,7 +1017,7 @@ Features that work on both platforms without changes:
 
 `SplitEditor` coordinates one tab bar and up to two distinct note panes. Each pane owns its editor instance, raw mode, local find request, cursor and scroll state. Global commands delegate to the focused pane, while path-filtered rich/raw flush delegates cover both panes. Pane-local DOM queries and swap generations prevent background loading or vault changes from stealing another pane's focus, selection or scroll. Confirmed rename notifications migrate pane identity; conflict and commit-diff actions remain tied to their matching active note. See ADR-0185.
 
-Disk persistence remains shared through `useAppSave` and `useEditorSave`. `editorSaveQueue` serializes immutable revisions per note/vault rather than using a single replaceable pending slot. Successful writes acknowledge the actual saved revision without clearing newer edits. `editorRecoveryStore` adds an atomic, bounded IndexedDB journal; failures do not block disk saves. `EditorRecoveryPanel` previews local history and guards restoration by retaining and rechecking the current buffer. See ADR-0184.
+Disk persistence remains shared through `useAppSave` and `useEditorSave`. `editorSaveQueue` serializes immutable revisions per note/vault rather than using a single replaceable pending slot. Successful writes acknowledge the actual saved revision without clearing newer edits. `editorRecoveryStore` adds an atomic, bounded IndexedDB journal; failures do not block disk saves. `EditorRecoveryPanel` previews local history and guards restoration by retaining and rechecking the current buffer. Its dialog is opened from the note breadcrumb toolbar so recovery status does not consume a permanent editor row. See ADR-0184.
 
 Rich find maps textblock-local matches to native ProseMirror ranges and decorates them without changing Markdown. Replacements, paste adjustments, outline section operations and explicit AI application use native history transactions. Their captured scopes are invalidated when conflicting document edits or note changes make them stale. Paste image imports carry the original note and pasted-block identities, so retry cannot rewrite another occurrence of the same remote URL.
 

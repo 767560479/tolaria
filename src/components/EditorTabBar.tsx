@@ -1,4 +1,4 @@
-import { useCallback, type MouseEvent as ReactMouseEvent, type RefObject } from 'react'
+import { useCallback, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
 import { X } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -18,6 +18,7 @@ interface EditorTabBarProps {
   onCloseOtherTabs?: (path: string) => void
   onCloseAllTabs?: () => void
   locale?: AppLocale
+  actions?: ReactNode
 }
 
 function isDirty(path: string, dirtyPaths?: ReadonlySet<string>): boolean {
@@ -105,6 +106,7 @@ export function EditorTabBar({
   onCloseOtherTabs,
   onCloseAllTabs,
   locale = 'en',
+  actions,
 }: EditorTabBarProps) {
   const {
     closeContextMenu,
@@ -117,7 +119,7 @@ export function EditorTabBar({
     openContextMenuFromPointer(path, event)
   }, [openContextMenuFromPointer])
 
-  if (tabs.length === 0) return null
+  if (tabs.length === 0 && !actions) return null
 
   const menuState = contextMenu
     ? { path: contextMenu.target, x: contextMenu.pos.x, y: contextMenu.pos.y }
@@ -125,8 +127,10 @@ export function EditorTabBar({
 
   return (
     <>
+      <div className="flex min-w-0 shrink-0 items-center border-b border-border bg-background px-1" data-testid="editor-header">
       <div
-        className="flex shrink-0 items-stretch gap-0.5 overflow-x-auto border-b border-border bg-background px-1"
+        className="flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto"
+        data-editor-navigation
         data-testid="editor-tab-bar"
         role="tablist"
         aria-label={translate(locale, 'editor.tabs.label')}
@@ -177,6 +181,8 @@ export function EditorTabBar({
             </div>
           )
         })}
+      </div>
+      {actions && <div className="ml-auto flex shrink-0 items-center gap-1 px-1" data-testid="editor-header-actions">{actions}</div>}
       </div>
       <EditorTabContextMenu
         menu={menuState}
