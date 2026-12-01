@@ -47,6 +47,7 @@ interface StatusBarPrimarySectionProps {
   onAddRemote?: () => void
   onClickPending?: () => void
   onClickPulse?: () => void
+  historyOpen?: boolean
   onCommitPush?: () => void
   commitActionPending?: boolean
   gitFeaturesEnabled?: boolean
@@ -141,6 +142,7 @@ function StatusBarPrimaryBadges({
   onOpenConflictResolver,
   conflictCount,
   onClickPulse,
+  historyOpen,
   isGitVault,
   isOffline,
   isVaultReloading,
@@ -165,6 +167,7 @@ function StatusBarPrimaryBadges({
   onOpenConflictResolver?: () => void
   conflictCount: number
   onClickPulse?: () => void
+  historyOpen?: boolean
   isGitVault: boolean
   isOffline: boolean
   isVaultReloading: boolean
@@ -195,7 +198,7 @@ function StatusBarPrimaryBadges({
             locale={locale}
           />
           <ConflictBadge count={conflictCount} onClick={onOpenConflictResolver} showSeparator={!compact} compact={compact} locale={locale} />
-          <PulseBadge onClick={onClickPulse} showSeparator={!compact} compact={compact} locale={locale} />
+          <PulseBadge onClick={onClickPulse} active={historyOpen} showSeparator={!compact} compact={compact} locale={locale} />
         </>
       ) : gitFeaturesEnabled ? (
         <MissingGitBadge onClick={onInitializeGit} showSeparator={!compact} compact={compact} locale={locale} />
@@ -245,6 +248,7 @@ function StatusBarGitControls({
   onPullAndPush,
   onOpenConflictResolver,
   onClickPulse,
+  historyOpen,
   compact,
   locale,
 }: StatusBarPrimarySectionProps & { compact: boolean; locale: AppLocale }) {
@@ -279,6 +283,7 @@ function StatusBarGitControls({
         onOpenConflictResolver={onOpenConflictResolver}
         conflictCount={conflictCount}
         onClickPulse={onClickPulse}
+        historyOpen={historyOpen}
         isGitVault={isGitVault !== false}
         isOffline={isOffline === true}
         isVaultReloading={isVaultReloading === true}
@@ -309,6 +314,7 @@ export function StatusBarPrimarySection({
   onCloneGettingStarted,
   onAddRemote,
   onClickPending, onClickPulse,
+  historyOpen,
   onCommitPush, commitActionPending = false,
   gitFeaturesEnabled = true,
   onInitializeGit,
@@ -374,6 +380,7 @@ export function StatusBarPrimarySection({
         onOpenConflictResolver={onOpenConflictResolver}
         conflictCount={conflictCount}
         onClickPulse={onClickPulse}
+        historyOpen={historyOpen}
         isGitVault={isGitVault}
         isOffline={isOffline} isVaultReloading={isVaultReloading}
         compact={compact}

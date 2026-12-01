@@ -9,6 +9,7 @@ import { notePathsMatch } from '../utils/notePathIdentity'
 import { translate } from '../lib/i18n'
 import { CONFIRMED_NOTE_RENAME_EVENT, renameBelongsToVaults, type ConfirmedNoteRename } from '../utils/confirmedNoteRename'
 import { trackEvent } from '../lib/telemetry'
+import { ArrowsIn, ArrowsOut, Columns, Square } from '@phosphor-icons/react'
 
 type PaneRefs = Required<Pick<EditorProps, 'rawToggleRef' | 'diffToggleRef' | 'findInNoteRef' | 'tableOfContentsToggleRef' | 'pdfExportRef' | 'turnCurrentBlockIntoRef' | 'flushPendingEditorContentRef' | 'flushPendingRawContentRef'>>
 export interface PaneOptions { modeScopeKey?: string; editorRootRef?: React.RefObject<HTMLDivElement | null>; focusEligible?: boolean }
@@ -141,14 +142,13 @@ export function SplitEditor({ props, PaneComponent }: { props: EditorProps; Pane
       toggleFocus()
     }
   }}>
-    <div data-editor-navigation className="contents">{props.onSwitchTab && props.onCloseTab && <EditorTabBar tabs={props.tabs} activeTabPath={props.activeTabPath} dirtyPaths={props.unsavedPaths} onSelectTab={path => apply({ type: 'open', path })} onCloseTab={path => { flush(); props.onCloseTab?.(path) }} onCloseOtherTabs={path => { flush(); props.onCloseOtherTabs?.(path) }} onCloseAllTabs={() => { flush(); props.onCloseAllTabs?.() }} locale={props.locale} />}</div>
-    <div className="flex items-center justify-end gap-2 border-b px-2 py-1">
-      <Button variant="ghost" size="sm" onClick={toggleFocus}>{translate(props.locale ?? 'en', writingFocus ? 'editor.focus.exit' : 'editor.focus.enter')}</Button>
-      {split ? <Button variant="ghost" size="sm" onClick={() => { apply({ type: 'collapse' }); trackEvent('editor_split_closed') }}>{label('close')}</Button> : <Select value="" onValueChange={path => { apply({ type: 'split', path }); trackEvent('editor_split_opened') }} disabled={!state.paths[state.focused] || candidates.length === 0}>
-        <SelectTrigger className="h-7 w-48" aria-label={label('choose')}><SelectValue placeholder={label('choose')} /></SelectTrigger>
+    <EditorTabBar tabs={props.tabs} activeTabPath={props.activeTabPath} dirtyPaths={props.unsavedPaths} onSelectTab={path => apply({ type: 'open', path })} onCloseTab={path => { flush(); props.onCloseTab?.(path) }} onCloseOtherTabs={path => { flush(); props.onCloseOtherTabs?.(path) }} onCloseAllTabs={() => { flush(); props.onCloseAllTabs?.() }} locale={props.locale} actions={<>
+      <Button variant="ghost" size="icon-xs" className="h-7 w-7 text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground" aria-label={translate(props.locale ?? 'en', writingFocus ? 'editor.focus.exit' : 'editor.focus.enter')} title={translate(props.locale ?? 'en', writingFocus ? 'editor.focus.exit' : 'editor.focus.enter')} aria-pressed={writingFocus} onClick={toggleFocus}>{writingFocus ? <ArrowsIn size={16} /> : <ArrowsOut size={16} />}</Button>
+      {split ? <Button variant="ghost" size="icon-xs" className="h-7 w-7 text-muted-foreground" aria-label={label('close')} title={label('close')} onClick={() => { apply({ type: 'collapse' }); trackEvent('editor_split_closed') }}><Square size={16} /></Button> : <Select value="" onValueChange={path => { apply({ type: 'split', path }); trackEvent('editor_split_opened') }} disabled={!state.paths[state.focused] || candidates.length === 0}>
+        <SelectTrigger className="h-7 w-7 justify-center border-0 p-0 text-muted-foreground shadow-none hover:bg-accent [&>svg:last-child]:hidden" aria-label={label('choose')} title={label('choose')}><Columns size={16} /><span className="sr-only"><SelectValue placeholder={label('choose')} /></span></SelectTrigger>
         <SelectContent>{candidates.map(tab => <SelectItem key={tab.entry.path} value={tab.entry.path}>{tab.entry.title}</SelectItem>)}</SelectContent>
       </Select>}
-    </div>
+    </>} />
     <div className="flex min-h-0 flex-1">
       {([0, 1] as const).map(pane => <div key={`${scope}:${pane}`} ref={pane === 0 ? rootA : rootB} data-editor-pane="true" className="flex min-h-0 min-w-0" style={{ display: state.paths[pane] || (!state.paths[0] && !state.paths[1] && pane === 0) ? undefined : 'none', flex: split ? `0 1 ${pane === 0 ? width : 100 - width}%` : '1' }} onFocusCapture={() => { if (focused.current !== pane) apply({ type: 'focus', pane }) }} onPointerDownCapture={() => { if (focused.current !== pane) apply({ type: 'focus', pane }) }}>
         {state.scope === scope && (state.paths[pane] || (!state.paths[0] && !state.paths[1] && pane === 0)) && <PaneComponent {...{ ...props, ...refs[pane], activeTabPath: state.paths[pane], isConflicted: state.focused === pane && notePathsMatch(state.paths[pane], props.activeTabPath) && props.isConflicted === true, modeScopeKey: scopedModes ? `${scope}:${pane}` : undefined, editorRootRef: pane === 0 ? rootA : rootB, focusEligible: state.focused === pane, onSwitchTab: undefined, onCloseTab: undefined, showAIChat: false, aiWorkspaceSurface: undefined, inspectorCollapsed: state.focused !== pane || props.inspectorCollapsed, pendingCommitDiffRequest: state.focused === pane && notePathsMatch(state.paths[pane], props.pendingCommitDiffRequest?.path) ? props.pendingCommitDiffRequest : null }} />}

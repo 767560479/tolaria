@@ -18,6 +18,9 @@ interface Props {
   locale?: AppLocale
   onRestore: (content: string) => void
   onRetry: () => void | Promise<unknown>
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  showTrigger?: boolean
 }
 
 export function EditorRecoveryPanel(props: Props) {
@@ -26,7 +29,13 @@ export function EditorRecoveryPanel(props: Props) {
   const current = useRef(props)
   current.current = props
   const [snapshots, setSnapshots] = useState<RecoverySnapshot[]>([])
-  const [open, setOpen] = useState(false)
+  const [internalOpen, setInternalOpen] = useState(false)
+  const open = props.open ?? internalOpen
+  const setOpen = (next: boolean) => {
+    setInternalOpen(next)
+    props.onOpenChange?.(next)
+    if (!next) setPreview(null)
+  }
   const [preview, setPreview] = useState<{ snapshot: RecoverySnapshot; original: string } | null>(null)
   const [status, setStatus] = useState(() => editorRecoveryStatus(vault, path))
   const [error, setError] = useState<string | null>(null)
@@ -75,8 +84,10 @@ export function EditorRecoveryPanel(props: Props) {
     setError(t('editor.saveStatus.copySaved', { path: copyPath }))
   }
   const pending = snapshots.some(item => !item.persisted && item.content !== content)
-  return <div className="flex flex-wrap items-center gap-2 px-4 py-1 text-xs border-b">
-    <Button variant="ghost" size="sm" onClick={() => { setOpen(true); setPreview(null) }}>{t('editor.recovery.history')}</Button>
+  const showStatus = pending || status.storageFailed || status.saveFailed || (error && !open)
+  return <>
+    {(props.showTrigger !== false || showStatus) && <div className="flex flex-wrap items-center gap-2 px-4 py-1 text-xs border-b">
+    {props.showTrigger !== false && <Button variant="ghost" size="sm" onClick={() => { setOpen(true); setPreview(null) }}>{t('editor.recovery.history')}</Button>}
     {pending && <span>{t('editor.recovery.pending')}</span>}
     {status.storageFailed && <span role="status">{t('editor.recovery.unavailable')}</span>}
     {status.saveFailed && <>
@@ -86,6 +97,7 @@ export function EditorRecoveryPanel(props: Props) {
       <Button size="sm" variant="outline" disabled={busy || !vault} onClick={() => void run(saveCopy)}>{t('editor.saveStatus.saveCopy')}</Button>
     </>}
     {error && !open && <span role="alert">{error}</span>}
+    </div>}
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent aria-describedby={undefined} className="max-h-[80vh] overflow-auto">
         <DialogHeader><DialogTitle>{t('editor.recovery.history')}</DialogTitle></DialogHeader>
@@ -111,5 +123,5 @@ export function EditorRecoveryPanel(props: Props) {
         </div>}
       </DialogContent>
     </Dialog>
-  </div>
+  </>
 }

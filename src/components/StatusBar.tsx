@@ -71,6 +71,7 @@ interface StatusBarProps {
   onCloneGettingStarted?: () => void
   onClickPending?: () => void
   onClickPulse?: () => void
+  historyOpen?: boolean
   onCommitPush?: () => void
   commitActionPending?: boolean
   gitFeaturesEnabled?: boolean
@@ -121,6 +122,7 @@ function StatusBarPrimaryFromFooter({
   onCloneGettingStarted,
   onClickPending,
   onClickPulse,
+  historyOpen,
   onCommitPush,
   commitActionPending = false,
   gitFeaturesEnabled = true,
@@ -163,6 +165,7 @@ function StatusBarPrimaryFromFooter({
       onCloneGettingStarted={onCloneGettingStarted}
       onClickPending={onClickPending}
       onClickPulse={onClickPulse}
+      historyOpen={historyOpen}
       onCommitPush={onCommitPush}
       commitActionPending={commitActionPending}
       gitFeaturesEnabled={gitFeaturesEnabled}

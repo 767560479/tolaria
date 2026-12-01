@@ -10,9 +10,10 @@ import { isMac, MACOS_TRAFFIC_LIGHT_SAFE_PADDING } from '../utils/platform'
 import { getLocaleDateLocale, translate, type AppLocale } from '../lib/i18n'
 import { GitRepositorySelect } from './GitRepositorySelect'
 import type { GitRepositoryOption } from '../utils/gitRepositories'
+import { Button } from './ui/button'
 import {
   Plus, Minus, PencilSimple, GitCommit, ArrowSquareOut,
-  FileText, CaretDown, CaretRight, Pulse,
+  FileText, CaretDown, CaretRight, Pulse, X,
 } from '@phosphor-icons/react'
 
 function tauriCall<T>(command: string, args: Record<string, unknown>): Promise<T> {
@@ -29,6 +30,7 @@ interface PulseViewProps {
   selectedRepositoryPath?: string
   onRepositoryChange?: (path: string) => void
   locale?: AppLocale
+  onClose?: () => void
 }
 
 function formatDateKey(date: Date): string {
@@ -261,8 +263,9 @@ function DayGroup({ label, commits, locale, onOpenNote }: {
 function PulseHeader({
   sidebarCollapsed,
   onExpandSidebar,
+  onClose,
   locale = 'en',
-}: Pick<PulseViewProps, 'sidebarCollapsed' | 'onExpandSidebar' | 'locale'>) {
+}: Pick<PulseViewProps, 'sidebarCollapsed' | 'onExpandSidebar' | 'onClose' | 'locale'>) {
   type DragRegionResult = ReturnType<typeof useDragRegion<HTMLDivElement>> & {
     dragRegionRef?: React.RefObject<HTMLDivElement | null>
   }
@@ -312,6 +315,7 @@ function PulseHeader({
         <Pulse size={16} className="text-primary" />
         <span className="text-[14px] font-semibold text-foreground">{translate(locale, 'pulse.title')}</span>
       </div>
+      {onClose && <Button variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label={translate(locale, 'editor.tabs.close', { name: translate(locale, 'pulse.title') })} title={translate(locale, 'editor.tabs.close', { name: translate(locale, 'pulse.title') })} onClick={onClose}><X size={14} /></Button>}
     </div>
   )
 }
@@ -426,6 +430,7 @@ const PAGE_SIZE = 20
 export const PulseView = memo(function PulseView({
   vaultPath,
   onOpenNote,
+  onClose,
   refreshKey = 0,
   sidebarCollapsed,
   onExpandSidebar,
@@ -500,6 +505,7 @@ export const PulseView = memo(function PulseView({
   return (
     <div className="flex h-full flex-col overflow-hidden border-r border-[var(--sidebar-border)] bg-background">
       <PulseHeader
+        onClose={onClose}
         sidebarCollapsed={sidebarCollapsed}
         locale={locale}
         onExpandSidebar={onExpandSidebar}

@@ -50,6 +50,7 @@ import {
   ArrowsClockwise,
   ArrowsInLineHorizontal,
   ArrowsOutLineHorizontal,
+  ClockCounterClockwise,
 } from '@phosphor-icons/react'
 import { slugify } from '../hooks/useNoteCreation'
 import { useDragRegion } from '../hooks/useDragRegion'
@@ -82,6 +83,7 @@ interface BreadcrumbBarProps {
   onCopyDeepLink?: (entry: VaultEntry) => void
   onCopyGitUrl?: (entry: VaultEntry) => void
   onExportPdf?: () => void
+  onOpenLocalHistory?: () => void
   onDelete?: () => void
   onArchive?: () => void
   onUnarchive?: () => void
@@ -931,6 +933,7 @@ function BreadcrumbActions({
   onCopyDeepLink,
   onCopyGitUrl,
   onExportPdf,
+  onOpenLocalHistory,
   onDelete,
   onArchive,
   onUnarchive,
@@ -954,6 +957,7 @@ function BreadcrumbActions({
       style={{ gap: 8 }}
     >
       <FavoriteAction favorite={entry.favorite} locale={locale} onToggleFavorite={favoriteAction} />
+      {onOpenLocalHistory && <IconActionButton copy={{ label: translate(locale, 'editor.recovery.history') }} onClick={onOpenLocalHistory}><ClockCounterClockwise size={16} className={BREADCRUMB_ICON_CLASS} /></IconActionButton>}
       <OrganizedAction organized={entry.organized} locale={locale} onToggleOrganized={organizedAction} />
       <OverflowToolbarAction>
         <NeighborhoodAction entry={entry} locale={locale} onEnterNeighborhood={neighborhoodAction} />

@@ -631,6 +631,7 @@ function EditorLayout({
 }) {
   const activeBinaryTab = activeTab?.entry.fileKind === 'binary' ? activeTab : null
   const showEmptyState = tabs.length === 0 && activeTabPath === null && !isVaultLoading
+  const [historyPath, setHistoryPath] = useState<string | null>(null)
 
   return (
     <div className="editor @container/editor flex flex-1 flex-col min-h-0 min-w-0 overflow-hidden bg-background text-foreground">
@@ -649,6 +650,9 @@ function EditorLayout({
       {activeTab && !activeBinaryTab && onContentChange && (
         <EditorRecoveryPanel
           key={`recovery:${activeTab.entry.path}`}
+          open={historyPath === activeTab.entry.path}
+          onOpenChange={open => setHistoryPath(open ? activeTab.entry.path : null)}
+          showTrigger={false}
           vault={[...(vaultPaths ?? (vaultPath ? [vaultPath] : []))].sort((a, b) => b.length - a.length).find(root => canWritePathToVault(activeTab.entry.path, root)) ?? ''}
           path={activeTab.entry.path}
           content={activeTab.content}
@@ -678,6 +682,7 @@ function EditorLayout({
                 />
               )
             : <EditorContent
+              onOpenLocalHistory={activeTab ? () => setHistoryPath(activeTab.entry.path) : undefined}
               activeTab={activeTab}
               activeTabPath={activeTabPath}
               isLoadingNewTab={isLoadingNewTab}

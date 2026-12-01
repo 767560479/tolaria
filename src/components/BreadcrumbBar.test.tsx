@@ -60,6 +60,13 @@ const defaultProps = {
   onToggleDiff: vi.fn(),
 }
 
+it('opens local history from the note toolbar', () => {
+  const onOpenLocalHistory = vi.fn()
+  render(<BreadcrumbBar {...defaultProps} entry={baseEntry} onOpenLocalHistory={onOpenLocalHistory} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Local history' }))
+  expect(onOpenLocalHistory).toHaveBeenCalledOnce()
+})
+
 type BreadcrumbBarRenderProps = Omit<ComponentProps<typeof BreadcrumbBar>, 'entry'>
 
 function makeEntry(overrides: Partial<VaultEntry> = {}): VaultEntry {

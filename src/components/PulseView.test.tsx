@@ -317,6 +317,14 @@ describe('PulseView', () => {
     })
   })
 
+  it('offers a close action in the History header', async () => {
+    mockInvokeFn.mockResolvedValue([])
+    const onClose = vi.fn()
+    render(<PulseView vaultPath="/test/vault" onClose={onClose} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Close History' }))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
   it('shows a repository selector in the History header when multiple repositories are available', async () => {
     mockInvokeFn.mockResolvedValue([])
 

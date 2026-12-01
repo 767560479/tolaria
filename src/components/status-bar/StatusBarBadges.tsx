@@ -112,6 +112,7 @@ function StatusBarAction({
   disabled = false,
   busy = false,
   compact = false,
+  pressed,
 }: {
   copy: ActionTooltipCopy
   children: ReactNode
@@ -123,6 +124,7 @@ function StatusBarAction({
   disabled?: boolean
   busy?: boolean
   compact?: boolean
+  pressed?: boolean
 }) {
   return (
     <ActionTooltip copy={copy} side="top">
@@ -141,6 +143,7 @@ function StatusBarAction({
         onKeyDown={(event) => handleStatusBarActionKeyDown(event, disabled ? undefined : onClick)}
         aria-label={ariaLabel ?? copy.label}
         aria-busy={busy || undefined}
+        aria-pressed={pressed}
         aria-disabled={disabled || undefined}
         data-testid={testId}
       >
@@ -794,12 +797,14 @@ export function MissingGitBadge({
 
 export function PulseBadge({
   onClick,
+  active = false,
   disabled,
   showSeparator = true,
   compact = false,
   locale = 'en',
 }: {
   onClick?: () => void
+  active?: boolean
   disabled?: boolean
   showSeparator?: boolean
   compact?: boolean
@@ -809,11 +814,13 @@ export function PulseBadge({
     <>
       <StatusBarSeparator show={showSeparator} />
       <StatusBarAction
-        copy={{ label: translate(locale, disabled ? 'status.history.onlyGit' : 'status.history.open') }}
+        copy={{ label: disabled ? translate(locale, 'status.history.onlyGit') : active ? translate(locale, 'editor.tabs.close', { name: translate(locale, 'pulse.title') }) : translate(locale, 'status.history.open') }}
         onClick={disabled ? undefined : onClick}
         testId="status-pulse"
         disabled={Boolean(disabled)}
         compact={compact}
+        pressed={active}
+        className={active ? 'bg-accent text-foreground' : undefined}
       >
         <span style={ICON_STYLE}>
           <Pulse size={13} />

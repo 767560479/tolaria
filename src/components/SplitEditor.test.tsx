@@ -5,7 +5,7 @@ import { dispatchConfirmedNoteRename } from '../utils/confirmedNoteRename'
 import { SplitEditor, type PaneOptions } from './SplitEditor'
 import type { EditorProps } from './Editor'
 import type { VaultEntry } from '../types'
-vi.mock('./EditorTabBar', () => ({ EditorTabBar: () => null }))
+vi.mock('./EditorTabBar', () => ({ EditorTabBar: ({ actions }: { actions?: React.ReactNode }) => <div>{actions}</div> }))
 vi.mock('./ui/select', () => ({
   Select: ({ children, onValueChange }: { children: React.ReactNode; onValueChange: (path: string) => void }) => <div onClick={() => onValueChange('/b.md')}>{children}</div>,
   SelectContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -127,7 +127,7 @@ describe('SplitEditor ownership', () => {
     act(() => { options.flushPendingEditorContentRef?.current?.('/b.md'); options.flushPendingRawContentRef?.current?.('/a.md') })
     expect(rich).toHaveBeenCalledExactlyOnceWith('/b.md')
     expect(raw).toHaveBeenCalledExactlyOnceWith('/a.md')
-    fireEvent.click(screen.getByText('Close split'))
+    fireEvent.click(screen.getByRole('button', { name: 'Close split' }))
     expect(screen.queryByTestId('/b.md')).not.toBeInTheDocument()
     expect(options.tabs).toHaveLength(2)
   })
