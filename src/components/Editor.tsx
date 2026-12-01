@@ -633,7 +633,7 @@ function EditorLayout({
   const showEmptyState = tabs.length === 0 && activeTabPath === null && !isVaultLoading
 
   return (
-    <div className="editor flex flex-col min-h-0 overflow-hidden bg-background text-foreground">
+    <div className="editor @container/editor flex flex-1 flex-col min-h-0 min-w-0 overflow-hidden bg-background text-foreground">
       {onSwitchTab && onCloseTab && (
         <EditorTabBar
           tabs={tabs}

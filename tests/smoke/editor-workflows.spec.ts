@@ -7,6 +7,8 @@ const shortcut = (key: string) => `${process.platform === 'darwin' ? 'Meta' : 'C
 const noteFile = (name: string) => path.join(vault, 'note', name)
 const lab = '---\nIs A: Note\n---\n\n# Workflow Lab\n\n## First section\n\nSelected words\n\nPrivate context must not be sent.\n\n## Second section\n\nOther paragraph.\n\n```mermaid\nflowchart LR\nA --> B\n```\n\n```html\n<div>Hello HTML</div>\n```\n'
 
+test.use({ locale: 'en-US' })
+
 async function readNote(page: Page, name: string): Promise<string> {
   const response = await page.request.get('/api/vault/content', { params: { path: noteFile(name) } })
   expect(response.ok()).toBe(true)
@@ -33,6 +35,44 @@ test.beforeEach(async ({ page }, info) => {
   await expect(gitPrompt).toBeHidden()
 })
 test.afterEach(() => removeFixtureVaultCopy(vault))
+
+for (const width of [1920, 1280]) {
+  test(`editor fills its allocated width through pane changes at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 1000 })
+    const expectFilledPanes = async (count: number) => {
+      const panes = page.locator('[data-editor-pane]:visible')
+      await expect(panes).toHaveCount(count)
+      await expect.poll(() => panes.evaluateAll(elements => elements.map(pane => {
+        const bounds = pane.getBoundingClientRect()
+        return Math.round(bounds.right - (pane.lastElementChild?.getBoundingClientRect().right ?? bounds.left))
+      }))).toEqual(Array(count).fill(0))
+    }
+
+    await openNote(page, 'Note B')
+    await expect(page.locator('.bn-editor')).toBeVisible({ timeout: 30_000 })
+    await expectFilledPanes(1)
+    await page.screenshot({ path: info.outputPath('single-pane.png') })
+    await openNote(page, 'Note C')
+    await page.getByRole('combobox', { name: 'Open note beside' }).click()
+    await page.getByRole('option', { name: 'Note B', exact: true }).click()
+    await expect(page.locator('.bn-editor')).toHaveCount(2)
+    await expectFilledPanes(2)
+    await expect(page.locator('.bn-editor h1')).toHaveCount(2)
+    for (const heading of await page.locator('.bn-editor h1').all()) {
+      await expect.poll(() => heading.evaluate(element => (
+        element.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(element).lineHeight)
+      ))).toBeLessThan(1.5)
+    }
+    await page.screenshot({ path: info.outputPath('split-panes.png') })
+    await page.getByRole('button', { name: 'Enter focus mode' }).click()
+    await expect(page.locator('.app__sidebar')).toBeHidden()
+    await expectFilledPanes(2)
+    await page.getByRole('button', { name: 'Exit focus mode' }).click()
+    await expect(page.locator('.app__sidebar')).toBeVisible()
+    await page.getByRole('button', { name: 'Close split' }).click()
+    await expectFilledPanes(1)
+  })
+}
 
 test('two panes retain independent modes and save their own buffers', async ({ page }, info) => {
   await openNote(page, 'Note B')
