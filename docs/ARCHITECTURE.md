@@ -416,7 +416,9 @@ The app uses internal app-owned light and dark themes with an optional System pr
 
 1. **Global CSS variables** (`src/index.css`): Semantic app colors, borders, surfaces, and interaction states. Bridged to Tailwind v4 via `@theme inline`.
 2. **Editor theme** (`src/theme.json`): BlockNote-specific typography. Flattened to CSS vars by `useEditorTheme`; editor colors resolve through the same semantic app variables.
+   Rich and raw editors share the dual-tone SVG text pointer through `--editor-text-cursor` and the theme-specific `--editor-caret` color, preserving their native insertion carets. Interactive controls and resize handles retain their own cursor shapes.
 3. **Theme runtime**: Applies resolved `light` / `dark` values to `data-theme` and the shadcn-compatible `.dark` class before React consumers render, with a localStorage mirror to avoid startup flash when dark mode or System-on-dark is selected. Settings and command-palette theme actions both write the same installation-local `settings.theme_mode` value; `system` subscribes to `prefers-color-scheme` changes at runtime while explicit Light/Dark remain overrides.
+4. **Context panel layout** (`src/components/Editor.css`): When an editor container is at most 1040px wide, its unexpanded side AI workspace overlays the right edge instead of reducing the writing canvas. Wider containers retain the resizable side-by-side layout. Panel entrance and control transitions honor reduced-motion preferences.
 
 ## Localization
 

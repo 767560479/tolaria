@@ -1,12 +1,12 @@
 {
   "editor": {
     "fontFamily": "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-    "fontSize": 15,
-    "lineHeight": 1.5,
+    "fontSize": 16,
+    "lineHeight": 1.65,
     "maxWidth": 820,
     "paddingHorizontal": 40,
     "paddingVertical": 20,
-    "paragraphSpacing": 8,
+    "paragraphSpacing": 10,
     "dividerFollowedByHeadingMarginTop": 8
   },
   "headings": {
@@ -20,7 +20,7 @@
       "letterSpacing": -0.5
     },
     "h2": {
-      "fontSize": 27,
+      "fontSize": 24,
       "fontWeight": 600,
       "lineHeight": 1.4,
       "marginTop": 28,
@@ -125,6 +125,6 @@
     "heading": "var(--text-heading)",
     "accent": "var(--accent-blue)",
     "selection": "var(--bg-selected)",
-    "cursor": "var(--text-primary)"
+    "cursor": "var(--editor-caret)"
   }
 }

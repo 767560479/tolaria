@@ -12,7 +12,7 @@ import { Switch } from './ui/switch'
 type SelectOption = { value: string; label: string }
 type ControlWidth = 'auto' | 'compact' | 'default' | 'wide'
 
-const SETTINGS_GROUP_ITEM_CLASS = 'border-b border-border px-4 py-3 last:border-b-0'
+const SETTINGS_GROUP_ITEM_CLASS = 'border-b border-border/70 px-4 py-3.5 last:border-b-0'
 
 function sanitizePositiveInteger(value: number | null | undefined, fallback: number): number {
   if (value === null || value === undefined || !Number.isFinite(value) || value < 1) return fallback
@@ -28,7 +28,7 @@ export function SettingsSection({
   showDivider?: boolean
 }) {
   return (
-    <div id={id} className="scroll-mt-4" style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '18px 0' }}>
+    <div id={id} className="scroll-mt-4" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '20px 0' }}>
       {children}
     </div>
   )
@@ -47,7 +47,7 @@ export function SectionHeading({
       {icon ? <span className="flex size-5 items-center justify-center text-muted-foreground">{icon}</span> : null}
       <div
         style={{
-          fontSize: 14,
+          fontSize: 15,
           fontWeight: 600,
           color: 'var(--foreground)',
         }}
@@ -59,7 +59,7 @@ export function SectionHeading({
 }
 
 export function SettingsGroup({ children }: { children: ReactNode }) {
-  return <div className="overflow-hidden rounded-md border border-border bg-card">{children}</div>
+  return <div className="overflow-hidden rounded-lg border border-border/75 bg-card">{children}</div>
 }
 
 export function SettingsGroupItem({

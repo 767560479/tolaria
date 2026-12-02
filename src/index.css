@@ -12,6 +12,7 @@
   line-height: 1.5;
   font-weight: 400;
   font-size: 14px;
+  --editor-text-cursor: url("./assets/editor-text-cursor.svg") 12 16, text;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -34,49 +35,49 @@
   color-scheme: light;
 
   /* --- Semantic surfaces (light mode) --- */
-  --surface-app: #E0DBD3;
-  --surface-sidebar: #D6D0C6;
-  --surface-panel: #E0DBD3;
-  --surface-card: #ebe7e0;
-  --surface-popover: #ebe7e0;
-  --surface-input: #ebe7e0;
-  --surface-button: #C4BDB0;
-  --surface-dialog: #ebe7e0;
-  --surface-editor: #E0DBD3;
+  --surface-app: #FAF9F6;
+  --surface-sidebar: #F0EEE8;
+  --surface-panel: #F6F5F1;
+  --surface-card: #FFFFFF;
+  --surface-popover: #FFFFFF;
+  --surface-input: #FFFFFF;
+  --surface-button: #E7E4DD;
+  --surface-dialog: #FAF9F6;
+  --surface-editor: #FAF9F6;
   --surface-overlay: rgba(0, 0, 0, 0.3);
 
   /* --- Semantic text (light mode) --- */
-  --text-primary: #37352F;
-  --text-secondary: #787774;
-  --text-tertiary: #787774;
-  --text-muted: #B4B4B4;
-  --text-faint: #B4B4B4;
-  --text-heading: #37352F;
+  --text-primary: #292824;
+  --text-secondary: #66655E;
+  --text-tertiary: #737169;
+  --text-muted: #716E66;
+  --text-faint: #99958C;
+  --text-heading: #23221F;
   --text-inverse: #FFFFFF;
 
   /* --- Semantic borders (light mode) --- */
-  --border-default: #C4BDB0;
-  --border-subtle: #CEC7BB;
-  --border-strong: #B5AD9F;
-  --border-input: #C4BDB0;
-  --border-dialog: #C4BDB0;
-  --border-focus: #155DFF;
+  --border-default: #DFDCD4;
+  --border-subtle: #EAE7E0;
+  --border-strong: #B9B4AA;
+  --border-input: #CBC6BC;
+  --border-dialog: #DFDCD4;
+  --border-focus: #4263D7;
 
   /* --- Interaction states (light mode) --- */
-  --state-hover: #C4BDB0;
-  --state-hover-subtle: #CEC7BB;
-  --state-selected: #E8F4FE;
-  --state-selected-strong: #D8ECFE;
-  --state-active: #E8F4FE;
-  --state-focus-ring: #155DFF;
-  --state-drag-target: #155DFF18;
-  --state-disabled: #CEC7BB;
+  --state-hover: #E7E4DD;
+  --state-hover-subtle: #ECE9E3;
+  --state-selected: #E7EDF9;
+  --state-selected-strong: #D9E3F8;
+  --state-active: #E7EDF9;
+  --state-focus-ring: #4263D7;
+  --state-drag-target: #4263D71A;
+  --state-disabled: #ECE9E3;
 
   /* --- Accent roles (light mode) --- */
-  --accent-blue: #155DFF;
-  --accent-blue-bg: #155DFF18;
-  --accent-blue-hover: #0D4AD6;
-  --accent-blue-light: #155DFF14;
+  --accent-blue: #4263D7;
+  --accent-blue-bg: #4263D718;
+  --accent-blue-hover: #3151C2;
+  --accent-blue-light: #4263D712;
   --accent-green: #38A169;
   --accent-green-light: rgba(56, 161, 105, 0.1);
   --accent-orange: #D9730D;
@@ -133,7 +134,8 @@
   --surface-markdown-quote: color-mix(in srgb, var(--surface-card) 88%, var(--accent-orange) 12%);
   --surface-markdown-code: color-mix(in srgb, var(--surface-sidebar) 78%, var(--surface-card) 22%);
   --border-markdown-quote: color-mix(in srgb, var(--accent-orange) 78%, var(--border-strong) 22%);
-  --editor-paragraph-spacing: 0.5em;
+  --editor-caret: #254FC0;
+  --editor-paragraph-spacing: 0.625em;
 
   /* --- Overlays and shadows (light mode) --- */
   --shadow-overlay: var(--surface-overlay);
@@ -199,49 +201,49 @@
   color-scheme: dark;
 
   /* --- Semantic surfaces (dark mode) --- */
-  --surface-app: #1F1E1B;
-  --surface-sidebar: #191814;
-  --surface-panel: #23221F;
-  --surface-card: #23221F;
-  --surface-popover: #292823;
-  --surface-input: #1F1E1B;
-  --surface-button: #34322D;
-  --surface-dialog: #272622;
-  --surface-editor: #1F1E1B;
+  --surface-app: #20211F;
+  --surface-sidebar: #191A18;
+  --surface-panel: #252622;
+  --surface-card: #292A26;
+  --surface-popover: #30312C;
+  --surface-input: #252622;
+  --surface-button: #383A33;
+  --surface-dialog: #252622;
+  --surface-editor: #20211F;
   --surface-overlay: rgba(8, 8, 7, 0.58);
 
   /* --- Semantic text (dark mode) --- */
-  --text-primary: #E6E1D8;
-  --text-secondary: #B8B1A6;
-  --text-tertiary: #9C9488;
-  --text-muted: #7F776D;
-  --text-faint: #625B53;
-  --text-heading: #F1ECE3;
-  --text-inverse: #151411;
+  --text-primary: #E9E7DF;
+  --text-secondary: #B9B8AD;
+  --text-tertiary: #A4A296;
+  --text-muted: #969387;
+  --text-faint: #747166;
+  --text-heading: #F5F3EC;
+  --text-inverse: #151611;
 
   /* --- Semantic borders (dark mode) --- */
-  --border-default: #34322D;
-  --border-subtle: #2A2925;
-  --border-strong: #46433B;
-  --border-input: #3A3832;
-  --border-dialog: #3A3832;
-  --border-focus: #78A4FF;
+  --border-default: #393B33;
+  --border-subtle: #2D2F29;
+  --border-strong: #55584D;
+  --border-input: #4A4D42;
+  --border-dialog: #4A4D42;
+  --border-focus: #98B3FF;
 
   /* --- Interaction states (dark mode) --- */
-  --state-hover: #2D2B27;
-  --state-hover-subtle: #262520;
-  --state-selected: #1E344C;
-  --state-selected-strong: #25415F;
-  --state-active: #203A55;
-  --state-focus-ring: #78A4FF;
-  --state-drag-target: rgba(120, 164, 255, 0.2);
-  --state-disabled: #292824;
+  --state-hover: #32342D;
+  --state-hover-subtle: #292B25;
+  --state-selected: #2D3A51;
+  --state-selected-strong: #364867;
+  --state-active: #2D3A51;
+  --state-focus-ring: #98B3FF;
+  --state-drag-target: rgba(152, 179, 255, 0.2);
+  --state-disabled: #30312C;
 
   /* --- Accent roles (dark mode) --- */
-  --accent-blue: #78A4FF;
-  --accent-blue-bg: rgba(120, 164, 255, 0.2);
-  --accent-blue-hover: #9BBEFF;
-  --accent-blue-light: rgba(120, 164, 255, 0.16);
+  --accent-blue: #98B3FF;
+  --accent-blue-bg: rgba(152, 179, 255, 0.2);
+  --accent-blue-hover: #B5C8FF;
+  --accent-blue-light: rgba(152, 179, 255, 0.14);
   --accent-green: #79D89D;
   --accent-green-light: rgba(121, 216, 157, 0.16);
   --accent-orange: #F3A15B;
@@ -298,15 +300,16 @@
   --surface-markdown-quote: color-mix(in srgb, var(--surface-card) 82%, var(--accent-orange) 18%);
   --surface-markdown-code: color-mix(in srgb, var(--surface-sidebar) 86%, #000 14%);
   --border-markdown-quote: color-mix(in srgb, var(--accent-orange) 82%, var(--border-strong) 18%);
-  --editor-paragraph-spacing: 0.5em;
+  --editor-caret: #B6CCFF;
+  --editor-paragraph-spacing: 0.625em;
 
   /* --- Overlays and shadows (dark mode) --- */
   --shadow-overlay: var(--surface-overlay);
   --shadow-dialog: rgba(0, 0, 0, 0.42);
 
   /* --- Scrollbars (dark mode) ---
-     Dim warm greys tuned for surfaces around #1F1E1B / #23221F / #191814.
-     Prefer border-strong as the warm-grey base (hue ~#46433B) at low alpha so
+     Dim warm greys tuned for surfaces around #20211F / #252622 / #191A18.
+     Prefer border-strong as the warm-grey base (hue ~#55584D) at low alpha so
      idle thumbs sit below --border-default and stop competing with content.
      Hover/active step up for grab affordance (Obsidian/macOS-style progression). */
   --scrollbar-size: 0.5rem;

@@ -28,6 +28,7 @@ body.mac-chrome.mac-chrome-fullscreen {
   min-width: 220px;
   display: flex;
   flex-direction: column;
+  background: var(--surface-sidebar);
 }
 
 .app__sidebar > * {
@@ -45,7 +46,7 @@ body.mac-chrome.mac-chrome-fullscreen {
   flex-direction: column;
   position: relative;
   z-index: 20;
-  background: var(--surface-sidebar);
+  background: var(--surface-panel);
 }
 
 .app__note-list > * {
@@ -91,4 +92,17 @@ body.mac-chrome.mac-chrome-fullscreen {
 
 .ai-highlight {
   animation: ai-highlight-glow 0.8s ease-out;
+}
+
+/* Shared controls respond without animating their geometry. */
+.app-shell [data-slot="button"] {
+  transition-duration: 160ms;
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell [data-slot="button"],
+  .app-shell [role="tab"] {
+    transition: none;
+  }
 }

@@ -43,15 +43,15 @@ body.mac-chrome .app:not(:has(.app__sidebar)):not(:has(.app__note-list)) .breadc
 }
 
 .breadcrumb-bar__actions [data-slot='button'] {
-  width: auto;
-  height: auto;
-  min-width: 0;
-  padding: 0;
-  border-radius: 0;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  padding: 5px;
+  border-radius: 6px;
 }
 
 .breadcrumb-bar__actions [data-slot='button']:hover {
-  background: transparent;
+  background: var(--state-hover);
 }
 
 .breadcrumb-bar__overflow-menu {
@@ -87,7 +87,43 @@ body.mac-chrome .app:not(:has(.app__sidebar)):not(:has(.app__note-list)) .breadc
   min-height: 0;
   display: flex;
   position: relative;
-  cursor: text;
+  cursor: var(--editor-text-cursor);
+}
+
+/* A dual-tone pointer stays visible over light, dark, and selected text. */
+.raw-editor-codemirror .cm-editor :is(.cm-content, .cm-line) {
+  cursor: var(--editor-text-cursor);
+  caret-color: var(--editor-caret);
+}
+
+/* Preserve writing space when context panels cannot sit side by side. */
+@container editor (max-width: 1040px) {
+  .editor > .flex:has(> [data-editor-auxiliary]) {
+    position: relative;
+  }
+
+  [data-ai-workspace-mode="side"][data-ai-workspace-expanded="false"] {
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    z-index: 30;
+    height: auto;
+    max-width: min(400px, calc(100% - 24px));
+    background: var(--surface-panel);
+    box-shadow: -12px 0 28px var(--shadow-dialog);
+    animation: editor-context-enter 160ms ease-out;
+  }
+}
+
+@keyframes editor-context-enter {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ai-workspace-mode="side"] {
+    animation: none;
+  }
 }
 
 /* Drag-over state: subtle border highlight */
