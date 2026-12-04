@@ -1098,5 +1098,8 @@
   "selectionAi.unsupported": "Wähle bearbeitbaren Text außerhalb von Tabellen oder eingebetteten Inhalten.",
   "selectionAi.replace": "Auswahl ersetzen",
   "selectionAi.insert": "Darunter einfügen",
-  "selectionAi.cancel": "Abbrechen"
+  "selectionAi.cancel": "Abbrechen",
+  "editor.statistics.title": "Textstatistik",
+  "editor.statistics.compact": "{count} Wörter",
+  "editor.statistics.compactOne": "{count} Wort"
 }

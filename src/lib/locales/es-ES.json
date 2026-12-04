@@ -1098,5 +1098,8 @@
   "selectionAi.unsupported": "Selecciona texto editable fuera de tablas o contenido incrustado.",
   "selectionAi.replace": "Reemplazar selección",
   "selectionAi.insert": "Insertar debajo",
-  "selectionAi.cancel": "Cancelar"
+  "selectionAi.cancel": "Cancelar",
+  "editor.statistics.title": "Estadísticas del texto",
+  "editor.statistics.compact": "{count} palabras",
+  "editor.statistics.compactOne": "{count} palabra"
 }

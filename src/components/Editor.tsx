@@ -461,6 +461,8 @@ function useEditorFindCommand({
 }
 
 function EditorLayout({
+  editorRootRef,
+  focusEligible,
   tabs,
   activeTabPath,
   onSwitchTab,
@@ -545,6 +547,8 @@ function EditorLayout({
   onRenderRecovered,
   locale,
 }: {
+  editorRootRef?: React.RefObject<HTMLDivElement | null>
+  focusEligible?: boolean
   tabs: Tab[]
   activeTabPath: string | null
   onSwitchTab?: (path: string) => void
@@ -780,7 +784,7 @@ function EditorLayout({
         {showAIChat && aiWorkspaceSurface}
         </div>
       </div>
-      {activeTab && !activeBinaryTab && <EditorWritingStatus key={`writing:${activeTab.entry.path}`} path={activeTab.entry.path} content={rawModeContent ?? activeTab.content} editor={editor._tiptapEditor} ready={richEditorContentReady} rawMode={rawMode} plainText={activeTab.entry.fileKind === 'text'} locale={locale} />}
+      {focusEligible !== false && !isVaultLoading && activeTab && !activeBinaryTab && <EditorWritingStatus key={`writing:${activeTab.entry.path}`} path={activeTab.entry.path} content={rawModeContent ?? activeTab.content} editor={editor._tiptapEditor} ready={richEditorContentReady} rawMode={rawMode} plainText={activeTab.entry.fileKind === 'text'} rootRef={editorRootRef} locale={locale} />}
       <EditorMemoryProbe entries={entries} vaultPath={vaultPath} locale={locale} />
     </div>
   )
@@ -873,6 +877,8 @@ const SinglePaneEditor = memo(function SinglePaneEditor(props: EditorProps & Pan
   return (
     <EditorLayout
       {...buildEditorLayoutProps(props, runtime, findRequest)}
+      editorRootRef={props.editorRootRef}
+      focusEligible={props.focusEligible}
       onImageImportError={handleImageImportError}
       onRenderRecovered={handleRenderRecovered}
       onToggleInspector={rightPanel.handleToggleInspectorPanel}

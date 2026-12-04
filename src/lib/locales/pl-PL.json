@@ -1098,5 +1098,8 @@
   "selectionAi.unsupported": "Zaznacz edytowalny tekst poza tabelami i osadzoną zawartością.",
   "selectionAi.replace": "Zastąp zaznaczenie",
   "selectionAi.insert": "Wstaw poniżej",
-  "selectionAi.cancel": "Anuluj"
+  "selectionAi.cancel": "Anuluj",
+  "editor.statistics.title": "Statystyki tekstu",
+  "editor.statistics.compact": "{count} słów",
+  "editor.statistics.compactOne": "{count} słowo"
 }

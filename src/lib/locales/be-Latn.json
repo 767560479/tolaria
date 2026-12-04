@@ -1098,5 +1098,8 @@
   "selectionAi.unsupported": "Vybierycie tekst dlia redahavannia pa-za tablicami i ŭbudavanym zmiescivam.",
   "selectionAi.replace": "Zamianić vylučennie",
   "selectionAi.insert": "Ustavić nižej",
-  "selectionAi.cancel": "Skasavać"
+  "selectionAi.cancel": "Skasavać",
+  "editor.statistics.title": "Statystyka tekstu",
+  "editor.statistics.compact": "{count} sloŭ",
+  "editor.statistics.compactOne": "{count} slova"
 }

@@ -1098,5 +1098,8 @@
   "selectionAi.unsupported": "Vyberte upraviteľný text mimo tabuliek alebo vloženého obsahu.",
   "selectionAi.replace": "Nahradiť výber",
   "selectionAi.insert": "Vložiť pod",
-  "selectionAi.cancel": "Zrušiť"
+  "selectionAi.cancel": "Zrušiť",
+  "editor.statistics.title": "Štatistika textu",
+  "editor.statistics.compact": "{count} slov",
+  "editor.statistics.compactOne": "{count} slovo"
 }

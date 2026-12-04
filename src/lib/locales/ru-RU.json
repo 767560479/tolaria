@@ -1098,5 +1098,8 @@
   "selectionAi.unsupported": "Выберите редактируемый текст вне таблиц и встроенного содержимого.",
   "selectionAi.replace": "Заменить выделение",
   "selectionAi.insert": "Вставить ниже",
-  "selectionAi.cancel": "Отмена"
+  "selectionAi.cancel": "Отмена",
+  "editor.statistics.title": "Статистика текста",
+  "editor.statistics.compact": "{count} слов",
+  "editor.statistics.compactOne": "{count} слово"
 }

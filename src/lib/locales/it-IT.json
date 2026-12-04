@@ -1098,5 +1098,8 @@
   "selectionAi.unsupported": "Seleziona testo modificabile fuori da tabelle o contenuti incorporati.",
   "selectionAi.replace": "Sostituisci selezione",
   "selectionAi.insert": "Inserisci sotto",
-  "selectionAi.cancel": "Annulla"
+  "selectionAi.cancel": "Annulla",
+  "editor.statistics.title": "Statistiche del testo",
+  "editor.statistics.compact": "{count} parole",
+  "editor.statistics.compactOne": "{count} parola"
 }

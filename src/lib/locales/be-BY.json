@@ -1098,5 +1098,8 @@
   "selectionAi.unsupported": "Выберыце тэкст для рэдагавання па-за табліцамі і ўбудаваным змесцівам.",
   "selectionAi.replace": "Замяніць вылучэнне",
   "selectionAi.insert": "Уставіць ніжэй",
-  "selectionAi.cancel": "Скасаваць"
+  "selectionAi.cancel": "Скасаваць",
+  "editor.statistics.title": "Статыстыка тэксту",
+  "editor.statistics.compact": "{count} слоў",
+  "editor.statistics.compactOne": "{count} слова"
 }

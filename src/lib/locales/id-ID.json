@@ -1098,5 +1098,8 @@
   "selectionAi.unsupported": "Pilih teks yang dapat diedit di luar tabel atau konten tersemat.",
   "selectionAi.replace": "Ganti pilihan",
   "selectionAi.insert": "Sisipkan di bawah",
-  "selectionAi.cancel": "Batal"
+  "selectionAi.cancel": "Batal",
+  "editor.statistics.title": "Statistik tulisan",
+  "editor.statistics.compact": "{count} kata",
+  "editor.statistics.compactOne": "{count} kata"
 }

@@ -1098,5 +1098,8 @@
   "selectionAi.unsupported": "请选择表格或嵌入内容之外的可编辑文本。",
   "selectionAi.replace": "替换选区",
   "selectionAi.insert": "在下方插入",
-  "selectionAi.cancel": "取消"
+  "selectionAi.cancel": "取消",
+  "editor.statistics.title": "字数统计",
+  "editor.statistics.compact": "{count} 字",
+  "editor.statistics.compactOne": "{count} 字"
 }
