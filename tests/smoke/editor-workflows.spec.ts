@@ -148,9 +148,8 @@ test('outline section handles support pointer dragging', async ({ page }) => {
 test('paste adjustments preserve surrounding content and undo in one step', async ({ page, context }) => {
   await openNote(page, 'Workflow Lab')
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.locator('.bn-editor').click()
-  await page.keyboard.press(shortcut('End'))
-  await page.keyboard.press('ArrowDown')
+  // The editor center can land on a non-editable Mermaid or HTML preview.
+  await page.locator('.bn-editor').getByText('Other paragraph.', { exact: true }).click()
   await page.keyboard.press('End')
   await page.keyboard.press('Enter')
   await page.evaluate(async () => {

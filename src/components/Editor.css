@@ -90,6 +90,22 @@ body.mac-chrome .app:not(:has(.app__sidebar)):not(:has(.app__note-list)) .breadc
   cursor: var(--editor-text-cursor);
 }
 
+/* Transient paste controls must not squeeze the editor and reflow the note. */
+.editor__blocknote-container > [role='toolbar'] {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  max-width: calc(100% - 16px);
+  padding: 4px;
+  border: 1px solid var(--border-dialog);
+  border-radius: 8px;
+  background: var(--surface-popover);
+  box-shadow: 0 2px 8px var(--shadow-dialog);
+}
+
 /* A dual-tone pointer stays visible over light, dark, and selected text. */
 .raw-editor-codemirror .cm-editor :is(.cm-content, .cm-line) {
   cursor: var(--editor-text-cursor);
