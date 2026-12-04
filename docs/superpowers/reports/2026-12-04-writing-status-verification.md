@@ -24,6 +24,7 @@
 - CodeScene：依根目录 `AGENTS.md` 的全项目豁免，基线、文件评审、提交 safeguard、最终 change-set 和项目分数均记为豁免，不记为通过。未修改阈值、Git 配置或 hooks。
 - Codacy 配置的 Opengrep、Trivy 对所有涉及的既有生产代码修改前后均为 0 发现；新增生产代码也为 0。显式文件扫描未发现任何严重级别的新问题。Opengrep 按仓库规则跳过 `tests/integration/`，不把这部分记为已扫描；Trivy 另逐文件检查。Trivy 使用本机缓存的漏洞库。
 - 额外使用仓库指定的 ESLint 8 安全规则检查五个生产代码文件，均为 0 错误、0 警告。ESLint 9 与旧 XSS 插件不兼容的尝试不记为通过。
+- `pnpm codacy:gate` 最终通过，相对本次起始提交没有未审查的新发现。初次门禁指出测试中的两处非空断言，改成显式空值检查后，浏览器回归再次通过，重新执行完整门禁通过。Windows 仅使用审计目录中的临时适配，将 shell 启动器转交给要求的同版本 Codacy CLI，并规范化 Biome JSON 中的 Windows 路径；保留原始报告，不过滤发现，不修改仓库扫描规则或钩子。
 - 独立审查指出的无障碍名称、测试收集问题均已修复并复核，未发现新的阻塞问题。
 - Localization：`en.json` 及其余 20 份目录均补齐三个文案键，21 份目录相对 1103 个英文键校验通过。已运行 `pnpm l10n:translate`，但本机缺少 Lara 密钥而失败，随后手工补齐翻译；不称自动翻译成功。`{count}` 占位符保留。
 - PostHog：不增加事件。本次是既有统计的布局整理与详情展示，专门事件会增加噪声；未增加笔记内容、路径或选区遥测。
@@ -38,3 +39,5 @@
 - 不把 CodeScene 豁免扩大为测试、覆盖率或原生 QA 豁免。在取得本次明确例外授权前，不推送 `origin/alpha` 或触发发布。
 
 完整命令输出、SARIF、修改前对照配置和截图位于 `C:\Users\tzf\AppData\Local\TolariaDev\audit-writing-status-2026-12-04`。
+
+本地实现提交 `d163c450` 和测试修正提交均通过正常 pre-commit 钩子。发布门禁限制仍然存在，未推送远端。
