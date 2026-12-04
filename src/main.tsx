@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import './index.css'
 import { FrontendReadyMarker } from './components/FrontendReadyMarker'
+import { WritingStatusProvider } from './components/WritingStatusPortal'
 import { LinuxTitlebar } from './components/LinuxTitlebar'
 import { StartupShellFallback } from './components/StartupShellFallback'
 import { applyStoredThemeMode } from './lib/themeMode'
@@ -270,7 +271,7 @@ createRoot(getRequiredRootElement(), {
     <TooltipProvider>
       <LinuxTitlebar />
       <Suspense fallback={<StartupShellFallback />}>
-        <RootApp />
+        <WritingStatusProvider><RootApp /></WritingStatusProvider>
         <FrontendReadyMarker />
       </Suspense>
     </TooltipProvider>

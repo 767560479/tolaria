@@ -1098,5 +1098,8 @@
   "selectionAi.unsupported": "Markera redigerbar text utanför tabeller eller inbäddat innehåll.",
   "selectionAi.replace": "Ersätt markering",
   "selectionAi.insert": "Infoga nedanför",
-  "selectionAi.cancel": "Avbryt"
+  "selectionAi.cancel": "Avbryt",
+  "editor.statistics.title": "Textstatistik",
+  "editor.statistics.compact": "{count} ord",
+  "editor.statistics.compactOne": "{count} ord"
 }

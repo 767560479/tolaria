@@ -127,7 +127,7 @@ export function EditorTabBar({
 
   return (
     <>
-      <div className="flex min-w-0 shrink-0 items-center border-b border-border bg-background px-1" data-testid="editor-header">
+      <div className="flex min-h-10 min-w-0 shrink-0 items-end border-b border-border bg-surface-panel px-2 pt-1" data-testid="editor-header">
       <div
         className="flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto"
         data-editor-navigation
@@ -146,9 +146,9 @@ export function EditorTabBar({
               role="tab"
               aria-selected={active}
               className={cn(
-                'group flex max-w-[220px] items-center gap-1 rounded-t-md border border-b-0 px-2 py-1.5 text-[12px]',
+                'group flex h-9 max-w-[220px] items-center gap-1 rounded-t-md border border-b-0 px-2.5 text-[13px] transition-colors duration-150 motion-reduce:transition-none',
                 active
-                  ? 'border-border bg-background text-foreground'
+                  ? 'border-border bg-background font-medium text-foreground'
                   : 'border-transparent bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground',
               )}
               data-testid={`editor-tab:${path}`}

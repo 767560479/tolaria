@@ -1098,5 +1098,8 @@
   "selectionAi.unsupported": "表や埋め込みコンテンツ以外の編集可能なテキストを選択してください。",
   "selectionAi.replace": "選択範囲を置換",
   "selectionAi.insert": "下に挿入",
-  "selectionAi.cancel": "キャンセル"
+  "selectionAi.cancel": "キャンセル",
+  "editor.statistics.title": "文字数の統計",
+  "editor.statistics.compact": "{count} 字",
+  "editor.statistics.compactOne": "{count} 字"
 }

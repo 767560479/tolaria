@@ -21,6 +21,7 @@ import {
 import { ICON_STYLE, SEP_STYLE } from './styles'
 import type { VaultOption } from './types'
 import { VaultMenu } from './VaultMenu'
+import { WritingStatusSlot } from '../WritingStatusPortal'
 import { formatShortcutDisplay } from '../../hooks/appCommandCatalog'
 import type { GitRepositoryOption } from '../../utils/gitRepositories'
 
@@ -418,6 +419,7 @@ export function StatusBarSecondarySection({
         width: stacked ? '100%' : 'auto',
       }}
     >
+      <WritingStatusSlot />
       {zoomLevel === 100 ? null : (
         <ActionTooltip copy={{ label: translate(locale, 'status.zoom.reset'), ...ZOOM_RESET_SHORTCUT }} side="top">
           <Button

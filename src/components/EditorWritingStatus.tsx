@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { translate, type AppLocale } from '../lib/i18n'
 import { countWritingText, markdownWritingText, type WritingStatistics } from '../utils/writingStatistics'
 import { getRawEditorView } from './editorModePosition'
+import { Button } from './ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
+import { WritingStatusPortal } from './WritingStatusPortal'
 interface WritingEditor {
   state?: { doc: { content: { size: number }; textBetween: (from: number, to: number, separator?: string) => string }; selection: { from: number; to: number } }
   on?: (event: 'transaction' | 'selectionUpdate', callback: () => void) => unknown
@@ -22,11 +25,12 @@ function sourceText(content: string, plainText: boolean): string {
   return plainText ? content : markdownWritingText(content)
 }
 export function EditorWritingStatus({ path, content, editor, ready, rawMode, plainText = false, rootRef, locale = 'en' }: Props) {
-  const localRoot = useRef<HTMLDivElement>(null)
+  const summaryId = useId()
+  const [open, setOpen] = useState(false)
   const [counts, setCounts] = useState<Counts>(() => ({ full: countWritingText(sourceText(content, plainText)), selected: null }))
   useEffect(() => {
     let frame = 0
-    const root = rootRef?.current ?? localRoot.current?.closest('[data-editor-pane]')
+    const root = rootRef?.current
     const update = () => {
       frame = 0
       let full = sourceText(content, plainText)
@@ -68,8 +72,23 @@ export function EditorWritingStatus({ path, content, editor, ready, rawMode, pla
     }
   }, [path, content, editor, ready, rawMode, plainText, rootRef])
   const format = (statistics: WritingStatistics) => translate(locale, 'editor.statistics.counts', { ...statistics })
-  return <div ref={localRoot} role="status" aria-live="off" className="flex flex-wrap justify-end gap-x-4 border-t px-3 py-1 text-xs text-muted-foreground">
-    <span>{translate(locale, 'editor.statistics.note')}: {format(counts.full)}</span>
-    {counts.selected && <span>{translate(locale, 'editor.statistics.selection')}: {format(counts.selected)}</span>}
-  </div>
+  const total = counts.full.han + counts.full.words
+  const selected = counts.selected ? counts.selected.han + counts.selected.words : null
+  const number = new Intl.NumberFormat(locale)
+  const count = selected === null ? number.format(total) : `${number.format(selected)} / ${number.format(total)}`
+  const summary = translate(locale, total === 1 ? 'editor.statistics.compactOne' : 'editor.statistics.compact', { count })
+  return <WritingStatusPortal>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="xs" className="h-6 max-w-full rounded-sm px-1 text-xs font-normal tabular-nums text-muted-foreground" aria-label={translate(locale, 'editor.statistics.title')} aria-describedby={summaryId}>
+          <span id={summaryId} role="status" aria-live="off" className="truncate">{summary}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent side="top" align="end" aria-label={translate(locale, 'editor.statistics.title')} onEscapeKeyDown={() => setOpen(false)} className="w-auto max-w-[calc(100vw-16px)] space-y-2 text-xs">
+        <p className="font-medium">{translate(locale, 'editor.statistics.title')}</p>
+        <p>{translate(locale, 'editor.statistics.note')}: {format(counts.full)}</p>
+        {counts.selected && <p>{translate(locale, 'editor.statistics.selection')}: {format(counts.selected)}</p>}
+      </PopoverContent>
+    </Popover>
+  </WritingStatusPortal>
 }

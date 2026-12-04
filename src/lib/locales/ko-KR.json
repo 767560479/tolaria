@@ -1098,5 +1098,8 @@
   "selectionAi.unsupported": "표나 삽입된 콘텐츠 밖의 편집 가능한 텍스트를 선택하세요.",
   "selectionAi.replace": "선택 영역 바꾸기",
   "selectionAi.insert": "아래에 삽입",
-  "selectionAi.cancel": "취소"
+  "selectionAi.cancel": "취소",
+  "editor.statistics.title": "글 통계",
+  "editor.statistics.compact": "{count} 단어",
+  "editor.statistics.compactOne": "{count} 단어"
 }

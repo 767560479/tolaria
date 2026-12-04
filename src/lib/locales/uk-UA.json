@@ -1098,5 +1098,8 @@
   "selectionAi.unsupported": "Виберіть редагований текст поза таблицями та вбудованим вмістом.",
   "selectionAi.replace": "Замінити виділення",
   "selectionAi.insert": "Вставити нижче",
-  "selectionAi.cancel": "Скасувати"
+  "selectionAi.cancel": "Скасувати",
+  "editor.statistics.title": "Статистика тексту",
+  "editor.statistics.compact": "{count} слів",
+  "editor.statistics.compactOne": "{count} слово"
 }

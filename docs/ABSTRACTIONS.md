@@ -1098,6 +1098,7 @@ Managed by `useSettings` hook and `SettingsPanel` component. `theme_mode` is ins
 | `SourceBlockDialog` / `sourceBlockUpdates` | Keep source drafts local; validate and apply only to a matching live Mermaid/HTML block. |
 | `SelectionAiController` / `selectionAi` | Explicit selected-text model request, stable before/after review, cancellation generations and guarded native application. |
 | `editorMarkdownSlice` | Sanitize BlockNote full HTML before schema parsing, preserving native block types for paste and AI Markdown application. |
-| `EditorWritingStatus` / `writingStatistics` | Per-pane semantic full/selection counts; excludes Markdown syntax without changing metadata word-count semantics. |
+| `EditorWritingStatus` / `writingStatistics` | Focused-pane semantic full/selection counts in the shared status bar, with details in a popover; excludes Markdown syntax without changing metadata word-count semantics. |
+| `WritingStatusProvider` / `WritingStatusSlot` / `WritingStatusPortal` | Renderer-scoped portal target connecting the focused editor's local statistics to the footer without global mutable state or a second editor status row. |
 
 Editor workflow telemetry records actions and numeric counts only: `editor_recovery_restored`, `editor_recovery_copy_saved`, `editor_rich_find_opened`, `editor_rich_replace_applied`, `editor_source_block_edited`, `editor_paste_adjusted`, `editor_outline_section_changed`, `editor_outline_sections_collapsed`, `editor_selection_ai`, `editor_split_opened`, `editor_split_closed` and `editor_writing_focus_toggled`. These events must not include note paths, vault roots, selected text, prompts, generated text or image URLs.

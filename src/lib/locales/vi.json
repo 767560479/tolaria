@@ -1098,5 +1098,8 @@
   "selectionAi.unsupported": "Chọn văn bản có thể chỉnh sửa bên ngoài bảng hoặc nội dung nhúng.",
   "selectionAi.replace": "Thay vùng chọn",
   "selectionAi.insert": "Chèn bên dưới",
-  "selectionAi.cancel": "Hủy"
+  "selectionAi.cancel": "Hủy",
+  "editor.statistics.title": "Thống kê văn bản",
+  "editor.statistics.compact": "{count} từ",
+  "editor.statistics.compactOne": "{count} từ"
 }
