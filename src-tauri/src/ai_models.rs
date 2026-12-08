@@ -249,8 +249,11 @@ where
         let payload = crate::ai_model_responses::request_payload(
             crate::ai_model_tools::openai_chat_payload(request),
         );
-        let response = send_json_request(request, format!("{base_url}/responses"), payload)?;
-        crate::ai_model_responses::chat_response(response)?
+        let (status, body) = send_http_request(request, format!("{base_url}/responses"), payload)?;
+        if !status.is_success() {
+            parse_provider_response(status, &body)?;
+        }
+        crate::ai_model_responses::chat_response_body(&body)?
     } else {
         parse_provider_response(status, &body)?
     };
