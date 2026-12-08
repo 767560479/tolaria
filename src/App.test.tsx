@@ -5,6 +5,8 @@ import { DEFAULT_VAULTS } from './hooks/useVaultSwitcher'
 import { formatShortcutDisplay } from './hooks/appCommandCatalog'
 import { invoke } from '@tauri-apps/api/core'
 import type { Settings, ViewDefinition, ViewFile } from './types'
+import { markStartupPhase } from './lib/startupPerformance'
+import './components/Editor'
 
 // Provide a localStorage mock that supports all methods (jsdom's may be incomplete)
 const localStorageMock = (() => {
@@ -1307,13 +1309,66 @@ describe('App', () => {
     })
   })
 
-  it('Cmd+1 hides sidebar and note list (editor-only mode)', async () => {
+  it.each([false, true])('collapsing the sidebar releases both left panes and can be undone (list selected: %s)', async (listSelected) => {
+    markStartupPhase('react_shell')
+    render(<App />)
+    await screen.findByText('FOLDERS')
+
+    if (listSelected) {
+      await act(async () => {
+        window.__laputaTest?.dispatchBrowserMenuCommand?.('go-inbox')
+      })
+      expect(document.querySelector('.app__note-list')).toBeInTheDocument()
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar', exact: true }))
+    await waitFor(() => {
+      expect(document.querySelector('.app__sidebar')).not.toBeInTheDocument()
+      expect(document.querySelector('.app__note-list')).not.toBeInTheDocument()
+    })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Expand sidebar', exact: true }, { timeout: SLOW_APP_READY_TIMEOUT_MS }))
+    await waitFor(() => {
+      expect(document.querySelector('.app__sidebar')).toBeInTheDocument()
+      expect(Boolean(document.querySelector('.app__note-list'))).toBe(listSelected)
+    })
+  }, SLOW_APP_READY_TIMEOUT_MS)
+
+  it('keeps a new note window collapsed when the vault remembers the full layout', async () => {
+    localStorage.setItem('laputa:vault-config:/vault', JSON.stringify({ view_mode: 'all' }))
+    window.history.replaceState({}, '', '/?window=note&path=%2Fvault%2Fproject%2Ftest.md&vault=%2Fvault')
+    render(<App />)
+    await screen.findByTestId('editor-tab-bar', {}, { timeout: SLOW_APP_READY_TIMEOUT_MS })
+    expect(document.querySelector('.app__sidebar')).not.toBeInTheDocument()
+    expect(document.querySelector('.app__note-list')).not.toBeInTheDocument()
+  }, SLOW_APP_READY_TIMEOUT_MS)
+
+  it.each(['go-inbox', 'go-changes'])('opens a requested list after collapsing without restoring the sidebar (%s)', async (command) => {
+    render(<App />)
+    await screen.findByText('FOLDERS')
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar', exact: true }))
+    expect(document.querySelector('.app__note-list')).not.toBeInTheDocument()
+
+    await act(async () => {
+      window.__laputaTest?.dispatchBrowserMenuCommand?.(command)
+    })
+    await waitFor(() => {
+      expect(document.querySelector('.app__sidebar')).not.toBeInTheDocument()
+      expect(document.querySelector('.app__note-list')).toBeInTheDocument()
+    })
+  })
+
+  it('Cmd+1 hides sidebar and note list even with a list filter selected', async () => {
     render(<App />)
     await waitFor(() => {
       expect(screen.getByText('FOLDERS')).toBeInTheDocument()
     })
 
-    // All panels visible by default
+    await act(async () => {
+      window.__laputaTest?.dispatchBrowserMenuCommand?.('go-inbox')
+    })
+
+    // A list filter opens the middle pane before entering editor-only mode.
     expect(document.querySelector('.app__sidebar')).toBeInTheDocument()
     expect(document.querySelector('.app__note-list')).toBeInTheDocument()
 
@@ -1354,7 +1409,7 @@ describe('App', () => {
     fireEvent.keyDown(window, { key: '3', metaKey: true })
     await waitFor(() => {
       expect(document.querySelector('.app__sidebar')).toBeInTheDocument()
-      expect(document.querySelector('.app__note-list')).toBeInTheDocument()
+      expect(document.querySelector('.app__note-list')).not.toBeInTheDocument()
     })
   })
 
@@ -1382,7 +1437,7 @@ describe('App', () => {
     fireEvent.keyDown(window, { key: '3', metaKey: true })
     await waitFor(() => {
       expect(invoke).toHaveBeenCalledWith('update_current_window_min_size', {
-        minWidth: 1030,
+        minWidth: 730,
         minHeight: 400,
         growToFit: true,
       })
