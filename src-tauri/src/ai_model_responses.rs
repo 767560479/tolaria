@@ -1,4 +1,5 @@
 use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Read};
 
 pub(crate) fn required(status: reqwest::StatusCode, body: &str) -> bool {
     status.is_client_error()
@@ -34,26 +35,33 @@ pub(crate) fn chat_response_body(body: &str) -> Result<Value, String> {
         serde_json::from_str(body)
             .map_err(|error| format!("Failed to parse Responses API response: {error}"))?
     } else {
-        stream_response(body)?
+        read_stream_response(body.as_bytes())?
     };
     chat_response(response)
 }
 
-fn stream_response(body: &str) -> Result<Value, String> {
+pub(crate) fn read_stream_response(reader: impl Read) -> Result<Value, String> {
+    let mut reader = BufReader::new(reader);
+    let mut line = String::new();
     let mut data = Vec::new();
-    let mut response = None;
-    for line in body.lines() {
-        let line = line.trim_end_matches('\r');
+    loop {
+        line.clear();
+        if reader.read_line(&mut line).map_err(|error| {
+            format!("Failed to read Responses API stream before completion: {error}")
+        })? == 0
+        {
+            return Err("Responses API stream ended without a completed response.".into());
+        }
+        let line = line.trim_end_matches(['\r', '\n']);
         if let Some(value) = line.strip_prefix("data:") {
-            data.push(value.strip_prefix(' ').unwrap_or(value));
+            data.push(value.strip_prefix(' ').unwrap_or(value).to_string());
         } else if line.is_empty() && !data.is_empty() {
             if let Some(completed) = stream_event(&data.join("\n"))? {
-                response = Some(completed);
+                return Ok(completed);
             }
             data.clear();
         }
     }
-    response.ok_or_else(|| "Responses API stream ended without a completed response.".into())
 }
 
 fn stream_event(data: &str) -> Result<Option<Value>, String> {

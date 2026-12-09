@@ -62,6 +62,14 @@ fn serve_bodies(
     listener: TcpListener,
     replies: Vec<(u16, &str, String)>,
 ) -> Vec<(Vec<String>, Value)> {
+    serve_framed_bodies(listener, replies, false)
+}
+
+fn serve_framed_bodies(
+    listener: TcpListener,
+    replies: Vec<(u16, &str, String)>,
+    await_stream_close: bool,
+) -> Vec<(Vec<String>, Value)> {
     listener.set_nonblocking(true).unwrap();
     let mut requests = Vec::new();
     for (status, content_type, reply_body) in replies {
@@ -107,14 +115,49 @@ fn serve_bodies(
         reader.read_exact(&mut body).unwrap();
         requests.push((headers, serde_json::from_slice(&body).unwrap()));
 
-        write!(
-            stream,
-            "HTTP/1.1 {status} Test\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply_body}",
-            reply_body.len()
-        )
-        .unwrap();
+        if await_stream_close && content_type == "text/event-stream" {
+            write!(stream, "HTTP/1.1 {status} Test\r\nContent-Type: {content_type}\r\nTransfer-Encoding: chunked\r\n\r\n{:X}\r\n{reply_body}\r\n", reply_body.len()).unwrap();
+            stream.flush().unwrap();
+            // The provider's SSE event finishes before its HTTP transport does.
+            // A correct client closes now instead of waiting for the zero chunk.
+            let mut next = [0; 1];
+            assert_eq!(stream.read(&mut next).unwrap(), 0);
+        } else {
+            write!(
+                stream,
+                "HTTP/1.1 {status} Test\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply_body}",
+                reply_body.len()
+            )
+            .unwrap();
+        }
     }
     requests
+}
+
+#[test]
+fn completed_responses_return_before_the_http_stream_ends() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base_url = format!("http://{}/v1", listener.local_addr().unwrap());
+    let completed = json!({"type": "response.completed", "response": {
+        "status": "completed", "output": [{"type": "message", "content": [
+            {"type": "output_text", "text": "你好 OK"}
+        ]}]
+    }});
+    let replies = vec![
+        (
+            400,
+            "application/json",
+            json!({"error": {"code": "chat_completions_disabled"}}).to_string(),
+        ),
+        (200, "text/event-stream", format!("data: {completed}\n\n")),
+    ];
+    let server = thread::spawn(move || serve_framed_bodies(listener, replies, true));
+    let result = run_ai_model_stream(
+        request(provider(AiModelProviderKind::OpenAiCompatible, base_url)),
+        |_| {},
+    );
+    server.join().unwrap();
+    assert_eq!(result.unwrap(), "你好 OK");
 }
 
 fn start_streaming_responses_server(

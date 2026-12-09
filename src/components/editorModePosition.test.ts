@@ -51,7 +51,7 @@ function captureAndRestoreRawSelection(
   const editor = makeEditor(blocks)
   const view: CodeMirrorViewLike = {
     state: {
-      doc: { toString: () => content },
+      doc: { toString: () => content, sliceString: (from: number, to: number) => content.slice(from, to) },
       selection: { main: selection },
     },
     scrollDOM: { scrollTop: 48 },
@@ -71,7 +71,7 @@ function captureAndRestoreRawSelection(
 describe('editorModePosition', () => {
   it('captures cursor and restores scroll only inside the requested pane', () => {
     const makeView = (position: number): CodeMirrorViewLike => ({
-      state: { doc: { toString: () => content }, selection: { main: { anchor: position, head: position } } },
+      state: { doc: { toString: () => content, sliceString: (from: number, to: number) => content.slice(from, to) }, selection: { main: { anchor: position, head: position } } },
       scrollDOM: { scrollTop: position }, dispatch: vi.fn(), focus: vi.fn(),
     })
     const a = makeView(1)
@@ -161,7 +161,7 @@ describe('editorModePosition', () => {
     const focus = vi.fn()
     const view: CodeMirrorViewLike = {
       state: {
-        doc: { toString: () => content },
+        doc: { toString: () => content, sliceString: (from: number, to: number) => content.slice(from, to) },
         selection: { main: { anchor: 0, head: 0 } },
       },
       scrollDOM: { scrollTop: 0 },
@@ -191,7 +191,7 @@ describe('editorModePosition', () => {
     })
     const view: CodeMirrorViewLike = {
       state: {
-        doc: { toString: () => shortContent },
+        doc: { toString: () => shortContent, sliceString: (from: number, to: number) => shortContent.slice(from, to) },
         selection: { main: { anchor: 0, head: 0 } },
       },
       scrollDOM: { scrollTop: 0 },
@@ -251,7 +251,7 @@ describe('editorModePosition', () => {
     const editor = makeEditor(mediaBlocks)
     const view: CodeMirrorViewLike = {
       state: {
-        doc: { toString: () => contentWithMedia },
+        doc: { toString: () => contentWithMedia, sliceString: (from: number, to: number) => contentWithMedia.slice(from, to) },
         selection: {
           main: {
             anchor: contentWithMedia.indexOf('![media]') + 3,

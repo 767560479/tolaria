@@ -30,7 +30,10 @@ export interface BlockNotePositionEditor {
 
 export interface CodeMirrorViewLike {
   state: {
-    doc: { toString: () => string }
+    doc: {
+      toString: () => string
+      sliceString: (from: number, to: number) => string
+    }
     selection: {
       main: {
         anchor: number

@@ -4,10 +4,14 @@ export interface WritingStatistics { characters: number; han: number; words: num
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 const words = new Intl.Segmenter(undefined, { granularity: 'word' })
 export function countWritingText(text: string): WritingStatistics {
-  const characters = Array.from(graphemes.segment(text)).filter(part => /\S/u.test(part.segment)).length
-  const han = Array.from(text).filter(character => /\p{Script=Han}/u.test(character)).length
+  let characters = 0
+  let han = 0
+  let wordCount = 0
+  for (const part of graphemes.segment(text)) if (/\S/u.test(part.segment)) characters += 1
+  for (const character of text) if (/\p{Script=Han}/u.test(character)) han += 1
   const otherText = text.replace(/\p{Script=Han}/gu, ' ')
-  return { characters, han, words: Array.from(words.segment(otherText)).filter(part => part.isWordLike).length }
+  for (const part of words.segment(otherText)) if (part.isWordLike) wordCount += 1
+  return { characters, han, words: wordCount }
 }
 export function markdownWritingText(source: string): string {
   const [, body] = splitFrontmatter(source)
