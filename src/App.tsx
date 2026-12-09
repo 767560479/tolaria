@@ -173,11 +173,13 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
   const [selection, setSelection] = useState<SidebarSelection>(DEFAULT_SELECTION)
   const [noteListFilter, setNoteListFilter] = useState<NoteListFilter>('open')
   const [pendingNoteListPdfExportPath, setPendingNoteListPdfExportPath] = useState<string | null>(null)
+  const showNoteListRef = useRef<(() => void) | null>(null)
   const selectionRef = useRef<SidebarSelection>(DEFAULT_SELECTION)
   const neighborhoodHistoryRef = useRef<SidebarSelection[]>([])
   const historyReturnRef = useRef<{ selection: SidebarSelection; filter: NoteListFilter; neighborhood: SidebarSelection[] } | null>(null)
   const inboxPeriod: InboxPeriod = 'all'
   const handleSetSelection = useCallback((sel: SidebarSelection, options?: { preserveNeighborhoodHistory?: boolean }) => {
+    if (selectionShowsNoteList(sel)) showNoteListRef.current?.()
     if (sel.kind === 'filter' && sel.filter === 'pulse' && !(selectionRef.current.kind === 'filter' && selectionRef.current.filter === 'pulse')) {
       historyReturnRef.current = { selection: selectionRef.current, filter: noteListFilter, neighborhood: [...neighborhoodHistoryRef.current] }
     } else if (sel.kind !== 'filter' || sel.filter !== 'pulse') {
@@ -197,10 +199,6 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     neighborhoodHistoryRef.current = previous?.neighborhood ?? []
     setNoteListFilter(previous?.filter ?? 'open')
   }, [handleSetSelection])
-  const toggleHistory = useCallback(() => {
-    if (selectionRef.current.kind === 'filter' && selectionRef.current.filter === 'pulse') closeHistory()
-    else handleSetSelection({ kind: 'filter', filter: 'pulse' })
-  }, [closeHistory, handleSetSelection])
   const handleEnterNeighborhood = useNeighborhoodEntry({
     neighborhoodHistoryRef,
     selectionRef,
@@ -1245,7 +1243,7 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
     handleCollapseSidebar,
     handleSetViewMode,
     handleToggleInspector,
-    noteListVisible: viewModeNoteListVisible,
+    noteListVisible,
     pdfExportRef,
     rawToggleRef,
     sidebarVisible,
@@ -1254,12 +1252,22 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
   } = useAppWindowControls({
     layout,
     windowMode: Boolean(noteWindowParams) || aiWorkspaceWindow,
+    selectionHasNoteList: selectionShowsNoteList(effectiveSelection),
   })
+  useEffect(() => {
+    showNoteListRef.current = () => {
+      if (!sidebarVisible) handleSetViewMode('editor-list')
+    }
+    return () => { showNoteListRef.current = null }
+  }, [handleSetViewMode, sidebarVisible])
+  const toggleHistory = useCallback(() => {
+    if (noteListVisible && selectionRef.current.kind === 'filter' && selectionRef.current.filter === 'pulse') closeHistory()
+    else handleSetSelection({ kind: 'filter', filter: 'pulse' })
+  }, [closeHistory, handleSetSelection, noteListVisible])
   const handleFindInVault = useCallback(() => {
     trackEvent('search_used')
     dialogs.openSearch()
   }, [dialogs])
-  const noteListVisible = viewModeNoteListVisible || selectionShowsNoteList(effectiveSelection)
   const turnCurrentBlockIntoRef = useRef<((target: RichEditorBlockTypeDefinition) => void) | null>(null)
 
   const { status: updateStatus, actions: updateActions } = useUpdater()
@@ -1881,6 +1889,7 @@ function MainApp({ noteWindowParams }: { noteWindowParams: NoteWindowParams | nu
               onGoBack={handleGoBack}
               onGoForward={handleGoForward}
               leftPanelsCollapsed={!sidebarVisible && !noteListVisible}
+              onExpandSidebar={() => handleSetViewMode('all')}
               onFileCreated={vaultBridge.handleAgentFileCreated}
               onFileModified={vaultBridge.handleAgentFileModified}
               onVaultChanged={vaultBridge.handleAgentVaultChanged}

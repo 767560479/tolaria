@@ -1,4 +1,5 @@
 use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Read};
 
 pub(crate) fn required(status: reqwest::StatusCode, body: &str) -> bool {
     status.is_client_error()
@@ -11,7 +12,7 @@ pub(crate) fn request_payload(chat: Value) -> Value {
     let mut payload = json!({
         "model": chat["model"],
         "input": chat["messages"],
-        "stream": false,
+        "stream": true,
         "store": false,
     });
     if let Some(tools) = chat["tools"].as_array() {
@@ -27,6 +28,61 @@ pub(crate) fn request_payload(chat: Value) -> Value {
         payload["tool_choice"] = chat["tool_choice"].clone();
     }
     payload
+}
+
+pub(crate) fn chat_response_body(body: &str) -> Result<Value, String> {
+    let response = if body.trim_start().starts_with('{') {
+        serde_json::from_str(body)
+            .map_err(|error| format!("Failed to parse Responses API response: {error}"))?
+    } else {
+        read_stream_response(body.as_bytes())?
+    };
+    chat_response(response)
+}
+
+pub(crate) fn read_stream_response(reader: impl Read) -> Result<Value, String> {
+    let mut reader = BufReader::new(reader);
+    let mut line = String::new();
+    let mut data = Vec::new();
+    loop {
+        line.clear();
+        if reader.read_line(&mut line).map_err(|error| {
+            format!("Failed to read Responses API stream before completion: {error}")
+        })? == 0
+        {
+            return Err("Responses API stream ended without a completed response.".into());
+        }
+        let line = line.trim_end_matches(['\r', '\n']);
+        if let Some(value) = line.strip_prefix("data:") {
+            data.push(value.strip_prefix(' ').unwrap_or(value).to_string());
+        } else if line.is_empty() && !data.is_empty() {
+            if let Some(completed) = stream_event(&data.join("\n"))? {
+                return Ok(completed);
+            }
+            data.clear();
+        }
+    }
+}
+
+fn stream_event(data: &str) -> Result<Option<Value>, String> {
+    if data == "[DONE]" {
+        return Ok(None);
+    }
+    let event: Value = serde_json::from_str(data)
+        .map_err(|error| format!("Failed to parse Responses API stream event: {error}"))?;
+    match event["type"].as_str() {
+        Some("response.completed" | "response.failed" | "response.incomplete") => {
+            Ok(Some(event["response"].clone()))
+        }
+        Some("error" | "response.error") => {
+            let message = event["message"]
+                .as_str()
+                .or_else(|| event["error"]["message"].as_str())
+                .unwrap_or("unknown streaming error");
+            Err(format!("Responses API failed: {message}"))
+        }
+        _ => Ok(None),
+    }
 }
 
 pub(crate) fn chat_response(response: Value) -> Result<Value, String> {

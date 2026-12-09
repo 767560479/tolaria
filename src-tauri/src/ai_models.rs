@@ -249,8 +249,11 @@ where
         let payload = crate::ai_model_responses::request_payload(
             crate::ai_model_tools::openai_chat_payload(request),
         );
-        let response = send_json_request(request, format!("{base_url}/responses"), payload)?;
-        crate::ai_model_responses::chat_response(response)?
+        let (status, body) = send_http_request(request, format!("{base_url}/responses"), payload)?;
+        if !status.is_success() {
+            parse_provider_response(status, &body)?;
+        }
+        crate::ai_model_responses::chat_response_body(&body)?
     } else {
         parse_provider_response(status, &body)?
     };
@@ -326,9 +329,29 @@ fn send_http_request(
     let builder = apply_provider_headers(builder, request);
     let response = send_provider_request(builder)?;
     let status = response.status();
-    let text = response
-        .text()
-        .map_err(|error| format!("Failed to read AI provider response: {error}"))?;
+    let streaming = status.is_success()
+        && payload["stream"] == true
+        && response
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| {
+                value
+                    .split(';')
+                    .next()
+                    .unwrap_or("")
+                    .trim()
+                    .eq_ignore_ascii_case("text/event-stream")
+            });
+    let text = if streaming {
+        // Read incrementally: reqwest's blocking Read timeout applies to each read,
+        // while text() gives the entire generation a single 120-second deadline.
+        crate::ai_model_responses::read_stream_response(response)?.to_string()
+    } else {
+        response
+            .text()
+            .map_err(|error| format!("Failed to read AI provider response: {error}"))?
+    };
     Ok((status, text))
 }
 

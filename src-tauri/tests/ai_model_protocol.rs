@@ -49,9 +49,30 @@ fn request(provider: AiModelProvider) -> AiModelStreamRequest {
 }
 
 fn serve_replies(listener: TcpListener, replies: Vec<(u16, Value)>) -> Vec<(Vec<String>, Value)> {
+    serve_bodies(
+        listener,
+        replies
+            .into_iter()
+            .map(|(status, reply)| (status, "application/json", reply.to_string()))
+            .collect(),
+    )
+}
+
+fn serve_bodies(
+    listener: TcpListener,
+    replies: Vec<(u16, &str, String)>,
+) -> Vec<(Vec<String>, Value)> {
+    serve_framed_bodies(listener, replies, false)
+}
+
+fn serve_framed_bodies(
+    listener: TcpListener,
+    replies: Vec<(u16, &str, String)>,
+    await_stream_close: bool,
+) -> Vec<(Vec<String>, Value)> {
     listener.set_nonblocking(true).unwrap();
     let mut requests = Vec::new();
-    for (status, reply) in replies {
+    for (status, content_type, reply_body) in replies {
         let deadline = Instant::now() + Duration::from_secs(5);
         let mut stream = loop {
             match listener.accept() {
@@ -94,15 +115,205 @@ fn serve_replies(listener: TcpListener, replies: Vec<(u16, Value)>) -> Vec<(Vec<
         reader.read_exact(&mut body).unwrap();
         requests.push((headers, serde_json::from_slice(&body).unwrap()));
 
-        let body = reply.to_string();
-        write!(
-            stream,
-            "HTTP/1.1 {status} Test\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-            body.len()
-        )
-        .unwrap();
+        if await_stream_close && content_type == "text/event-stream" {
+            write!(stream, "HTTP/1.1 {status} Test\r\nContent-Type: {content_type}\r\nTransfer-Encoding: chunked\r\n\r\n{:X}\r\n{reply_body}\r\n", reply_body.len()).unwrap();
+            stream.flush().unwrap();
+            // The provider's SSE event finishes before its HTTP transport does.
+            // A correct client closes now instead of waiting for the zero chunk.
+            let mut next = [0; 1];
+            assert_eq!(stream.read(&mut next).unwrap(), 0);
+        } else {
+            write!(
+                stream,
+                "HTTP/1.1 {status} Test\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply_body}",
+                reply_body.len()
+            )
+            .unwrap();
+        }
     }
     requests
+}
+
+#[test]
+fn completed_responses_return_before_the_http_stream_ends() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base_url = format!("http://{}/v1", listener.local_addr().unwrap());
+    let completed = json!({"type": "response.completed", "response": {
+        "status": "completed", "output": [{"type": "message", "content": [
+            {"type": "output_text", "text": "你好 OK"}
+        ]}]
+    }});
+    let replies = vec![
+        (
+            400,
+            "application/json",
+            json!({"error": {"code": "chat_completions_disabled"}}).to_string(),
+        ),
+        (200, "text/event-stream", format!("data: {completed}\n\n")),
+    ];
+    let server = thread::spawn(move || serve_framed_bodies(listener, replies, true));
+    let result = run_ai_model_stream(
+        request(provider(AiModelProviderKind::OpenAiCompatible, base_url)),
+        |_| {},
+    );
+    server.join().unwrap();
+    assert_eq!(result.unwrap(), "你好 OK");
+}
+
+fn start_streaming_responses_server(
+    events: Vec<Value>,
+) -> (String, thread::JoinHandle<Vec<(Vec<String>, Value)>>) {
+    let body = events
+        .iter()
+        .map(|event| {
+            format!(
+                "event: {}\r\ndata: {event}\r\n\r\n",
+                event["type"].as_str().unwrap()
+            )
+        })
+        .collect::<String>();
+    start_responses_body_server(body)
+}
+
+fn start_responses_body_server(
+    body: String,
+) -> (String, thread::JoinHandle<Vec<(Vec<String>, Value)>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base_url = format!("http://{}/v1", listener.local_addr().unwrap());
+    let replies = vec![
+        (
+            400,
+            "application/json",
+            json!({"error": {"code": "chat_completions_disabled"}}).to_string(),
+        ),
+        (200, "text/event-stream", body),
+    ];
+    (
+        base_url,
+        thread::spawn(move || serve_bodies(listener, replies)),
+    )
+}
+
+#[test]
+fn streaming_frames_support_comments_multiline_data_and_crlf() {
+    let body = concat!(
+        ": keepalive\r\n\r\n",
+        "event: response.completed\r\n",
+        "data: {\"type\":\"response.completed\",\r\n",
+        "data: \"response\":{\"status\":\"completed\",\"output\":[{\"type\":\"message\",",
+        "\"content\":[{\"type\":\"output_text\",\"text\":\"你好\"}]}]}}\r\n\r\n",
+        "data: [DONE]\r\n\r\n"
+    );
+    let (base_url, server) = start_responses_body_server(body.into());
+    let result = run_ai_model_stream(
+        request(provider(AiModelProviderKind::OpenAiCompatible, base_url)),
+        |_| {},
+    );
+    server.join().unwrap();
+    assert_eq!(result.unwrap(), "你好");
+}
+
+#[test]
+fn broken_or_error_streams_cannot_return_partial_output() {
+    for (body, expected_error) in [
+        (
+            "data: {\"type\":\"response.output_text.delta\",\"delta\":\"partial\"}\n\n",
+            "stream ended",
+        ),
+        ("data: [DONE]\n\n", "stream ended"),
+        (
+            "data: {invalid json}\n\n",
+            "Failed to parse Responses API stream event",
+        ),
+        (
+            "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}",
+            "stream ended",
+        ),
+        (
+            "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"OK\"}]}]}}\n",
+            "stream ended",
+        ),
+        (
+            "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"OK\"}]}]}}\r\n",
+            "stream ended",
+        ),
+        (
+            "event: error\ndata: {\"type\":\"error\",\"message\":\"Upstream failed\"}\n\n",
+            "Responses API failed: Upstream failed",
+        ),
+        (
+            "data: {\"type\":\"response.error\",\"error\":{\"message\":\"Upstream failed\"}}\n\n",
+            "Responses API failed: Upstream failed",
+        ),
+    ] {
+        let (base_url, server) = start_responses_body_server(body.into());
+        let result = run_ai_model_stream(
+            request(provider(AiModelProviderKind::OpenAiCompatible, base_url)),
+            |_| {},
+        );
+        server.join().unwrap();
+        assert!(result.unwrap_err().contains(expected_error), "{body}");
+    }
+}
+
+#[test]
+fn streaming_responses_support_chat_and_connection_probe() {
+    for probe in [false, true] {
+        let (base_url, server) = start_streaming_responses_server(vec![
+            json!({"type": "response.created", "response": {"status": "in_progress"}}),
+            json!({"type": "response.output_text.delta", "delta": "OK"}),
+            json!({"type": "response.completed", "response": {
+                "status": "completed", "output": [{"type": "message", "content": [
+                    {"type": "output_text", "text": "OK"}
+                ]}]
+            }}),
+        ]);
+        let model_request = request(provider(AiModelProviderKind::OpenAiCompatible, base_url));
+        let result = if probe {
+            test_ai_model_provider(AiModelProviderTestRequest {
+                provider: model_request.provider,
+                model_id: model_request.model_id,
+                api_key_override: model_request.api_key_override,
+            })
+        } else {
+            run_ai_model_stream(model_request, |_| {})
+        };
+        let requests = server.join().unwrap();
+        assert_eq!(requests[1].1["stream"], true);
+        assert_eq!(requests[1].1["store"], false);
+        assert_eq!(result.unwrap(), "OK");
+    }
+}
+
+#[test]
+fn streaming_responses_execute_only_completed_tool_calls() {
+    let call = json!({"type": "function_call", "call_id": "call-note", "name": "create_note",
+        "arguments": "{\"path\":\"stream-note.md\",\"content\":\"# Stream note\\n\"}"});
+    for status in ["completed", "incomplete", "failed", "interrupted"] {
+        let vault = tempdir().unwrap();
+        let mut events = vec![json!({"type": "response.output_item.done", "item": call})];
+        if status != "interrupted" {
+            events.push(json!({"type": format!("response.{status}"), "response": {
+                "status": status, "output": [call],
+                "incomplete_details": {"reason": "max_output_tokens"}
+            }}));
+        }
+        let (base_url, server) = start_streaming_responses_server(events);
+        let mut model_request = request(provider(AiModelProviderKind::OpenAi, base_url));
+        model_request.vault_path = Some(vault.path().to_string_lossy().into_owned());
+        let result = run_ai_model_stream(model_request, |_| {});
+        server.join().unwrap();
+        if status == "completed" {
+            assert_eq!(result.unwrap(), "Created note: stream-note.md");
+            assert_eq!(
+                std::fs::read_to_string(vault.path().join("stream-note.md")).unwrap(),
+                "# Stream note\n"
+            );
+        } else {
+            assert!(result.is_err(), "{status} must fail");
+            assert!(!vault.path().join("stream-note.md").exists());
+        }
+    }
 }
 
 fn start_responses_only_server(

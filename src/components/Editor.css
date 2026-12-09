@@ -112,12 +112,13 @@ body.mac-chrome .app:not(:has(.app__sidebar)):not(:has(.app__note-list)) .breadc
   caret-color: var(--editor-caret);
 }
 
+/* Keep expanded context panels inside the editor at every window width. */
+.editor > .flex:has(> [data-editor-auxiliary]) {
+  position: relative;
+}
+
 /* Preserve writing space when context panels cannot sit side by side. */
 @container editor (max-width: 1040px) {
-  .editor > .flex:has(> [data-editor-auxiliary]) {
-    position: relative;
-  }
-
   [data-ai-workspace-mode="side"][data-ai-workspace-expanded="false"] {
     position: absolute;
     inset-block: 0;

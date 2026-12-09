@@ -1,6 +1,7 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { translate, type AppLocale } from '../lib/i18n'
-import { countWritingText, markdownWritingText, type WritingStatistics } from '../utils/writingStatistics'
+import type { WritingStatistics } from '../utils/writingStatistics'
+import { countWritingTextAsync } from '../utils/writingStatisticsCounter'
 import { getRawEditorView } from './editorModePosition'
 import { Button } from './ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
@@ -21,35 +22,87 @@ interface Props {
   locale?: AppLocale
 }
 interface Counts { full: WritingStatistics; selected: WritingStatistics | null }
-function sourceText(content: string, plainText: boolean): string {
-  return plainText ? content : markdownWritingText(content)
+interface WritingSource {
+  document: object | string
+  markdown: boolean
+  fullText: () => string
+  selectionKey: string
+  selectedText: () => string | null
+}
+const EMPTY_COUNTS: WritingStatistics = { characters: 0, han: 0, words: 0 }
+const COUNT_IDLE_MS = 200
+function writingSource({ content, editor, ready, rawMode, plainText, root }: Omit<Props, 'path' | 'rootRef'> & { root?: HTMLElement | null }): WritingSource {
+  const raw = rawMode && root ? getRawEditorView(root) : null
+  if (raw) {
+    const { anchor, head } = raw.state.selection.main
+    return {
+      document: raw.state.doc,
+      markdown: !plainText,
+      fullText: () => raw.state.doc.toString(),
+      selectionKey: `${anchor}:${head}`,
+      selectedText: () => anchor === head ? null : raw.state.doc.sliceString(Math.min(anchor, head), Math.max(anchor, head)),
+    }
+  }
+  if (!rawMode && !plainText && ready && editor?.state) {
+    const { doc, selection } = editor.state
+    return {
+      document: doc,
+      markdown: false,
+      fullText: () => doc.textBetween(0, doc.content.size, '\n'),
+      selectionKey: `${selection.from}:${selection.to}`,
+      selectedText: () => selection.from === selection.to ? null : doc.textBetween(selection.from, selection.to, '\n'),
+    }
+  }
+  const selection = document.getSelection()
+  const selected = selection && !selection.isCollapsed && selection.anchorNode && selection.focusNode && root?.contains(selection.anchorNode) && root.contains(selection.focusNode) ? selection.toString() : null
+  return { document: content, markdown: !plainText, fullText: () => content, selectionKey: selected ?? '', selectedText: () => selected }
 }
 export function EditorWritingStatus({ path, content, editor, ready, rawMode, plainText = false, rootRef, locale = 'en' }: Props) {
   const summaryId = useId()
   const [open, setOpen] = useState(false)
-  const [counts, setCounts] = useState<Counts>(() => ({ full: countWritingText(sourceText(content, plainText)), selected: null }))
+  const [counts, setCounts] = useState<Counts>({ full: EMPTY_COUNTS, selected: null })
+  const countedDocument = useRef<{ path: string; document: object | string; markdown: boolean } | null>(null)
   useEffect(() => {
     let frame = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let observedDocument = countedDocument.current?.path === path ? countedDocument.current : null
+    let selectionDocument: object | string | null = null
+    let selectionKey = ''
+    let fullJob: AbortController | undefined
+    let selectionJob: AbortController | undefined
+    let active = true
     const root = rootRef?.current
     const update = () => {
       frame = 0
-      let full = sourceText(content, plainText)
-      let selected: string | null = null
-      const raw = rawMode && root ? getRawEditorView(root) : null
-      if (raw) {
-        const text = raw.state.doc.toString()
-        const { anchor, head } = raw.state.selection.main
-        full = sourceText(text, plainText)
-        if (anchor !== head) selected = sourceText(text.slice(Math.min(anchor, head), Math.max(anchor, head)), plainText)
-      } else if (!rawMode && !plainText && ready && editor?.state) {
-        const { doc, selection } = editor.state
-        full = doc.textBetween(0, doc.content.size, '\n')
-        if (selection.from !== selection.to) selected = doc.textBetween(selection.from, selection.to, '\n')
-      } else if (root) {
-        const selection = document.getSelection()
-        if (selection && !selection.isCollapsed && selection.anchorNode && selection.focusNode && root.contains(selection.anchorNode) && root.contains(selection.focusNode)) selected = selection.toString()
+      const source = writingSource({ content, editor, ready, rawMode, plainText, root })
+      if (source.document !== observedDocument?.document || source.markdown !== observedDocument.markdown) {
+        observedDocument = { path, document: source.document, markdown: source.markdown }
+        fullJob?.abort()
+        clearTimeout(timer)
+        const job = new AbortController()
+        fullJob = job
+        timer = setTimeout(() => {
+          void countWritingTextAsync(source.fullText(), source.markdown, job.signal).then(full => {
+            if (!active || job.signal.aborted || !full) return
+            countedDocument.current = { path, document: source.document, markdown: source.markdown }
+            setCounts(previous => ({ ...previous, full }))
+          })
+        }, COUNT_IDLE_MS)
       }
-      setCounts({ full: countWritingText(full), selected: selected === null ? null : countWritingText(selected) })
+      if (selectionDocument === source.document && selectionKey === source.selectionKey) return
+      selectionDocument = source.document
+      selectionKey = source.selectionKey
+      selectionJob?.abort()
+      const selected = source.selectedText()
+      if (selected === null) {
+        setCounts(previous => previous.selected === null ? previous : { ...previous, selected: null })
+        return
+      }
+      const job = new AbortController()
+      selectionJob = job
+      void countWritingTextAsync(selected, source.markdown, job.signal).then(statistics => {
+        if (active && !job.signal.aborted && statistics) setCounts(previous => ({ ...previous, selected: statistics }))
+      })
     }
     const schedule = () => {
       if (frame) return
@@ -63,6 +116,10 @@ export function EditorWritingStatus({ path, content, editor, ready, rawMode, pla
     const observer = new MutationObserver(schedule)
     if (root) observer.observe(root, { childList: true, characterData: true, subtree: true })
     return () => {
+      active = false
+      clearTimeout(timer)
+      fullJob?.abort()
+      selectionJob?.abort()
       if (frame) cancelAnimationFrame(frame)
       editor?.off?.('transaction', schedule)
       editor?.off?.('selectionUpdate', schedule)

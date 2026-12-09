@@ -81,7 +81,7 @@ describe('useEditorModePositionSync', () => {
     const restoreTransitionRef = createRestoreTransitionRef()
     installRawView({
       state: {
-        doc: { toString: () => content },
+        doc: { toString: () => content, sliceString: (from: number, to: number) => content.slice(from, to) },
         selection: { main: { anchor: 0, head: 0 } },
       },
       scrollDOM: { scrollTop: 0 },
@@ -122,7 +122,7 @@ describe('useEditorModePositionSync', () => {
     const restoreTransitionRef = createRestoreTransitionRef()
     installRawView({
       state: {
-        doc: { toString: () => content },
+        doc: { toString: () => content, sliceString: (from: number, to: number) => content.slice(from, to) },
         selection: { main: { anchor: paragraphOffset, head: paragraphOffset } },
       },
       scrollDOM: { scrollTop: 24 },
@@ -166,7 +166,7 @@ describe('useEditorModePositionSync', () => {
     const restoreTransitionRef = createRestoreTransitionRef()
     installRawView({
       state: {
-        doc: { toString: () => content },
+        doc: { toString: () => content, sliceString: (from: number, to: number) => content.slice(from, to) },
         selection: { main: { anchor: paragraphOffset, head: paragraphOffset } },
       },
       scrollDOM: { scrollTop: 24 },
@@ -225,7 +225,7 @@ describe('useEditorModePositionSync', () => {
     })
     installRawView({
       state: {
-        doc: { toString: () => content },
+        doc: { toString: () => content, sliceString: (from: number, to: number) => content.slice(from, to) },
         selection: { main: { anchor: paragraphOffset, head: paragraphOffset } },
       },
       scrollDOM: { scrollTop: 24 },

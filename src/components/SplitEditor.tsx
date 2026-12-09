@@ -9,7 +9,7 @@ import { notePathsMatch } from '../utils/notePathIdentity'
 import { translate } from '../lib/i18n'
 import { CONFIRMED_NOTE_RENAME_EVENT, renameBelongsToVaults, type ConfirmedNoteRename } from '../utils/confirmedNoteRename'
 import { trackEvent } from '../lib/telemetry'
-import { ArrowsIn, ArrowsOut, Columns, Square } from '@phosphor-icons/react'
+import { ArrowsIn, ArrowsOut, Columns, SidebarSimple, Square } from '@phosphor-icons/react'
 
 type PaneRefs = Required<Pick<EditorProps, 'rawToggleRef' | 'diffToggleRef' | 'findInNoteRef' | 'tableOfContentsToggleRef' | 'pdfExportRef' | 'turnCurrentBlockIntoRef' | 'flushPendingEditorContentRef' | 'flushPendingRawContentRef'>>
 export interface PaneOptions { modeScopeKey?: string; editorRootRef?: React.RefObject<HTMLDivElement | null>; focusEligible?: boolean }
@@ -143,6 +143,9 @@ export function SplitEditor({ props, PaneComponent }: { props: EditorProps; Pane
     }
   }}>
     <EditorTabBar tabs={props.tabs} activeTabPath={props.activeTabPath} dirtyPaths={props.unsavedPaths} onSelectTab={path => apply({ type: 'open', path })} onCloseTab={path => { flush(); props.onCloseTab?.(path) }} onCloseOtherTabs={path => { flush(); props.onCloseOtherTabs?.(path) }} onCloseAllTabs={() => { flush(); props.onCloseAllTabs?.() }} locale={props.locale} actions={<>
+      {props.leftPanelsCollapsed && props.onExpandSidebar && (
+        <Button variant="ghost" size="icon-xs" className="h-7 w-7 text-muted-foreground" aria-label={translate(props.locale ?? 'en', 'sidebar.action.expand')} title={translate(props.locale ?? 'en', 'sidebar.action.expand')} onClick={props.onExpandSidebar} data-no-drag><SidebarSimple size={16} /></Button>
+      )}
       <Button variant="ghost" size="icon-xs" className="h-7 w-7 text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground" aria-label={translate(props.locale ?? 'en', writingFocus ? 'editor.focus.exit' : 'editor.focus.enter')} title={translate(props.locale ?? 'en', writingFocus ? 'editor.focus.exit' : 'editor.focus.enter')} aria-pressed={writingFocus} onClick={toggleFocus}>{writingFocus ? <ArrowsIn size={16} /> : <ArrowsOut size={16} />}</Button>
       {split ? <Button variant="ghost" size="icon-xs" className="h-7 w-7 text-muted-foreground" aria-label={label('close')} title={label('close')} onClick={() => { apply({ type: 'collapse' }); trackEvent('editor_split_closed') }}><Square size={16} /></Button> : <Select value="" onValueChange={path => { apply({ type: 'split', path }); trackEvent('editor_split_opened') }} disabled={!state.paths[state.focused] || candidates.length === 0}>
         <SelectTrigger className="h-7 w-7 justify-center border-0 p-0 text-muted-foreground shadow-none hover:bg-accent [&>svg:last-child]:hidden" aria-label={label('choose')} title={label('choose')}><Columns size={16} /><span className="sr-only"><SelectValue placeholder={label('choose')} /></span></SelectTrigger>

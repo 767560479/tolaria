@@ -23,6 +23,7 @@ type WindowConstraintUpdater = (
 interface UseAppWindowControlsParams {
   layout: ReturnType<typeof useLayoutPanels>
   windowMode: boolean
+  selectionHasNoteList?: boolean
 }
 
 interface AppWindowActionRefs {
@@ -92,6 +93,7 @@ function useMainWindowConstraintUpdater(
 export function useAppWindowControls({
   layout,
   windowMode,
+  selectionHasNoteList = false,
 }: UseAppWindowControlsParams): AppWindowControls {
   const {
     diffToggleRef,
@@ -101,20 +103,21 @@ export function useAppWindowControls({
     tableOfContentsToggleRef,
   } = useAppWindowActionRefs()
 
-  const { setViewMode, sidebarVisible, noteListVisible } = useViewMode(
+  const { viewMode, setViewMode, sidebarVisible } = useViewMode(
     windowMode ? 'editor-only' : undefined,
   )
+  const noteListVisible = viewMode === 'editor-list' || (sidebarVisible && selectionHasNoteList)
   const zoom = useZoom()
   const buildNumber = useBuildNumber()
   const updateMainWindowConstraints = useMainWindowConstraintUpdater(layout, windowMode)
 
   const handleSetViewMode = useCallback((mode: ViewMode) => {
     setViewMode(mode)
-    updateMainWindowConstraints(mode === 'all', mode !== 'editor-only')
-  }, [setViewMode, updateMainWindowConstraints])
+    updateMainWindowConstraints(mode === 'all', mode === 'editor-list' || (mode === 'all' && selectionHasNoteList))
+  }, [selectionHasNoteList, setViewMode, updateMainWindowConstraints])
 
   const handleCollapseSidebar = useCallback(() => {
-    handleSetViewMode('editor-list')
+    handleSetViewMode('editor-only')
   }, [handleSetViewMode])
 
   const handleToggleInspector = useCallback(() => {
