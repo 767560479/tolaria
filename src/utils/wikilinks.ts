@@ -1,5 +1,6 @@
 // Wikilink placeholder tokens for markdown round-trip
 import { advanceMarkdownFence, type MarkdownFence, type MarkdownFenceScanOptions } from './markdownFences'
+import { transformOutsideInlineCode } from './markdownInlineCode'
 
 const WL_START = '\u2039WIKILINK:'
 const WL_END = '\u203A'
@@ -92,7 +93,8 @@ function replaceWikilinksWithPlaceholders(
   line: MarkdownLine,
   options: WikilinkReplacementOptions,
 ): MarkdownLine {
-  return line.replace(WIKILINK_RE, (_match, target) => wikilinkPlaceholder(target, options))
+  return transformOutsideInlineCode(line, part =>
+    part.replace(WIKILINK_RE, (_match, target) => wikilinkPlaceholder(target, options)))
 }
 
 function wikilinkPlaceholder(

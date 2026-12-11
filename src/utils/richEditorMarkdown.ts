@@ -18,6 +18,10 @@ import type {
   DirectMarkdownCapableSerializer,
 } from './blockNoteDirectMarkdown'
 import { installBlockNoteDirectMarkdown } from './blockNoteDirectMarkdown'
+import { patchMarkdownSourceWithMap } from './markdownSourcePatch'
+import { readRichEditorSource, rememberRichEditorSource } from './richEditorSourceState'
+import { installRichEditorSafeTablePaste } from './richEditorSafeTablePaste'
+import { normalizeLossySerializerTableInput } from './blockNoteTableCardinality'
 
 type EditorBlocksSnapshot = unknown[]
 type MarkdownBody = string
@@ -59,6 +63,8 @@ function readDirectMarkdownMetrics(
 
 export function installRichEditorMarkdownSerializer(editor: unknown): void {
   if (!isDirectMarkdownCapableSerializer(editor)) return
+  installRichEditorSafeTablePaste(editor)
+  normalizeLossySerializerTableInput(editor, 'schema' in editor)
   installBlockNoteDirectMarkdown(editor)
 }
 
@@ -147,7 +153,25 @@ function preProcessEmptyChecklistLine(line: MarkdownBody): MarkdownBody {
   return match ? `${match[1]} ${EMPTY_CHECKLIST_ITEM_FILLER}` : line
 }
 
-export function serializeRichEditorDocumentToMarkdown({
+export function serializeRichEditorDocumentToMarkdown(options: RichEditorDocumentSerializationOptions): string {
+  const { editor, notePath, tabContent } = options
+  const rendered = serializeRichEditorCanonicalDocument(options)
+  const baseline = readRichEditorSource(editor, notePath ?? '', tabContent)
+  const { content, spans } = baseline
+    ? patchMarkdownSourceWithMap(tabContent, baseline.rendered, rendered, baseline.spans)
+    : { content: rendered, spans: [] }
+  rememberRichEditorSource(editor, notePath ?? '', content, rendered, spans)
+  return content
+}
+
+export function captureRichEditorMarkdownSource(options: RichEditorDocumentSerializationOptions): void {
+  if (!isDirectMarkdownCapableSerializer(options.editor) || !options.editor.__tolariaDirectMarkdownCache) return
+  if (readRichEditorSource(options.editor, options.notePath ?? '', options.tabContent)) return
+  const rendered = serializeRichEditorCanonicalDocument(options)
+  rememberRichEditorSource(options.editor, options.notePath ?? '', options.tabContent, rendered)
+}
+
+function serializeRichEditorCanonicalDocument({
   blocks,
   editor,
   notePath,
