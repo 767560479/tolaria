@@ -1,5 +1,5 @@
 import type { Node as ProsemirrorNode } from '@tiptap/pm/model'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 
 const CODE_BLOCK_TYPE = 'codeBlock'
@@ -26,7 +26,7 @@ function createLineNumberMarker(view: EditorView, lineNumber: number): HTMLEleme
 function lineNumberWidget(position: number, lineNumber: number): Decoration {
   return Decoration.widget(position, (view) => createLineNumberMarker(view, lineNumber), {
     ignoreSelection: true,
-    key: `code-line-${position}-${lineNumber}`,
+    key: `code-line-${lineNumber}`,
     side: -1,
   })
 }
@@ -44,6 +44,33 @@ function buildLineNumberDecorations(doc: ProsemirrorNode): DecorationSet {
   return DecorationSet.create(doc, decorations)
 }
 
+function rangeHasCodeBlock(doc: ProsemirrorNode, from: number, to: number): boolean {
+  let found = false
+  doc.nodesBetween(from, Math.max(from, to), (node) => {
+    found ||= node.type.name === CODE_BLOCK_TYPE
+    return !found
+  })
+  return found
+}
+
+function stepTouchesCodeBlock(transaction: Transaction, stepIndex: number): boolean {
+  const before = transaction.docs.at(stepIndex) ?? transaction.before
+  const after = transaction.docs.at(stepIndex + 1) ?? transaction.doc
+  let touched = false
+  transaction.mapping.maps.at(stepIndex)?.forEach((oldFrom, oldTo, newFrom, newTo) => {
+    touched ||= rangeHasCodeBlock(before, oldFrom, oldTo) || rangeHasCodeBlock(after, newFrom, newTo)
+  })
+  return touched
+}
+
+function nextLineNumberDecorations(transaction: Transaction, decorations: DecorationSet): DecorationSet {
+  // Ordinary paragraph edits only shift the existing markers. Keep their DOM,
+  // and scan line starts again only when a step changes a code block.
+  return transaction.steps.some((_, index) => stepTouchesCodeBlock(transaction, index))
+    ? buildLineNumberDecorations(transaction.doc)
+    : decorations.map(transaction.mapping, transaction.doc)
+}
+
 export function createCodeBlockLineNumberPlugin(): Plugin<DecorationSet> {
   return new Plugin<DecorationSet>({
     key: lineNumberPluginKey,
@@ -52,11 +79,7 @@ export function createCodeBlockLineNumberPlugin(): Plugin<DecorationSet> {
     },
     state: {
       init: (_, state) => buildLineNumberDecorations(state.doc),
-      apply: (transaction, decorations) => (
-        transaction.docChanged
-          ? buildLineNumberDecorations(transaction.doc)
-          : decorations.map(transaction.mapping, transaction.doc)
-      ),
+      apply: nextLineNumberDecorations,
     },
   })
 }

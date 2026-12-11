@@ -42,7 +42,7 @@ type MathExtensionContext = {
 
 interface CursorText {
   beforeText: string
-  parentStart: number
+  cursorPosition: number
 }
 
 interface InlineMathReplacement {
@@ -73,7 +73,7 @@ function readCursorText(view: EditorViewLike): CursorText | null {
 
   return {
     beforeText: $from.parent.textBetween(0, $from.parentOffset, '', ''),
-    parentStart: from - $from.parentOffset,
+    cursorPosition: from,
   }
 }
 
@@ -87,9 +87,9 @@ function readInlineMathReplacement(view: EditorViewLike): InlineMathReplacement 
   if (!math) return null
 
   return {
-    from: cursorText.parentStart + math.start,
+    from: cursorText.cursorPosition - (cursorText.beforeText.length - math.start),
     latex: math.latex,
-    to: cursorText.parentStart + math.end + 1,
+    to: cursorText.cursorPosition - (cursorText.beforeText.length - math.end - 1),
   }
 }
 

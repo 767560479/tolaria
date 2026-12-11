@@ -59,6 +59,10 @@ const BOTTOM_OVERLAY_COMPONENTS = { Footer: BottomOverlaySpacer }
 // a stable empty object when no clearance is needed.
 const NO_EXTRA_COMPONENTS = {}
 
+function virtualItemKey(_index: number, entry: VaultEntry) {
+  return entry.path
+}
+
 interface ListViewProps {
   isArchivedView?: boolean; isChangesView?: boolean; isInboxView?: boolean; changesError?: string | null
   searched: VaultEntry[]; query: string
@@ -107,6 +111,7 @@ export function ListView(props: ListViewProps) {
       overscan={200}
       components={hasBottomOverlay ? BOTTOM_OVERLAY_COMPONENTS : NO_EXTRA_COMPONENTS}
       itemContent={(_index, entry) => renderItem(entry)}
+      computeItemKey={virtualItemKey}
     />
   )
 }
