@@ -68,14 +68,24 @@ describe('ConfirmDeleteDialog', () => {
     })
   })
 
-  it('treats Enter as the primary confirm shortcut even from the cancel button', async () => {
+  it('cancels instead of deleting when Enter is pressed on Cancel', async () => {
     renderDialog()
+    const cancelButton = screen.getByText('Cancel')
 
-    fireEvent.keyDown(screen.getByText('Cancel'), { key: 'Enter' })
+    fireEvent.keyDown(cancelButton, { key: 'Tab' })
+    cancelButton.focus()
+    expect(cancelButton).toHaveFocus()
+    fireEvent.keyDown(cancelButton, { key: 'Enter' })
 
     await waitFor(() => {
-      expect(onConfirm).toHaveBeenCalledTimes(1)
+      expect(onCancel).toHaveBeenCalledTimes(1)
     })
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('keeps Cancel in the keyboard tab order', () => {
+    renderDialog()
+    expect(screen.getByText('Cancel').tabIndex).toBe(0)
   })
 
   it('calls onCancel when cancel button clicked', () => {

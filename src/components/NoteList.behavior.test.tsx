@@ -216,6 +216,24 @@ describe('NoteList multi-select', () => {
     expect(screen.getByText('2 selected')).toBeInTheDocument()
   })
 
+  it('selects all visible notes only after the list receives focus', () => {
+    renderNoteList()
+    const outside = document.createElement('div')
+    outside.tabIndex = 0
+    document.body.appendChild(outside)
+    try {
+      outside.focus()
+      fireEvent.keyDown(outside, { key: 'a', ctrlKey: true })
+      expect(screen.queryByTestId('bulk-action-bar')).not.toBeInTheDocument()
+
+      act(() => { screen.getByTestId('note-list-container').focus() })
+      fireEvent.keyDown(document.activeElement!, { key: 'a', ctrlKey: true })
+      expect(screen.getAllByTestId('multi-selected-item')).toHaveLength(mockEntries.length)
+    } finally {
+      outside.remove()
+    }
+  })
+
   it.each([
     { label: 'organizes via button', prop: 'onBulkOrganize', trigger: () => fireEvent.click(screen.getByTestId('bulk-organize-btn')) },
     { label: 'archives via button', prop: 'onBulkArchive', trigger: () => fireEvent.click(screen.getByTestId('bulk-archive-btn')) },
