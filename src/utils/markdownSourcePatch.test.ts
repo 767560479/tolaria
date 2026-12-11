@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import integrityMarkdown from "../test/fixtures/markdown-integrity.md?raw";
-import renderedMarkdown from "../test/fixtures/markdown-integrity-rendered.md?raw";
+import renderedFixture from "../test/fixtures/markdown-integrity-rendered.md?raw";
 import {
 	createMarkdownSourceMap,
 	patchMarkdownSource,
@@ -10,6 +10,9 @@ import {
 	readRichEditorSource,
 	rememberRichEditorSource,
 } from "./richEditorSourceState";
+
+// BlockNote leaves a space after removing the HTML placeholder.
+const renderedMarkdown = renderedFixture.replace("Placeholder:\n", "Placeholder: \n");
 
 describe("source-preserving rich edits", () => {
   it.each([

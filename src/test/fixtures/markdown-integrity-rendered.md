@@ -1,5 +1,5 @@
 Inline code: `loadData([["y"]])` and `[[x]]`.
-Placeholder: 
+Placeholder:
 Entity: <term>
 | id | left | right |
 | --- | --- | --- |

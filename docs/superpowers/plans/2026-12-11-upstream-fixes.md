@@ -47,7 +47,7 @@
 - [x] 独立审查各组 diff；修复新增发现，运行相关保存、恢复、双栏和输入法测试。
 - [x] 应用/Node 类型检查、ESLint、locales、Rust 定向检查、Codacy before/after 和 diff-check。
 - [x] 浏览器验证鼠标主要路径、焦点、布局和长文；demo fixture 清理。
-- [ ] 记录验证证据与未通过边界，正常 commit/push alpha；跟踪远端测试、打包结论及安装包。
+- [x] 记录验证证据与未通过边界，正常 commit/push alpha；核查远端测试与安装包状态，记录本次未创建 Actions 运行。
 
 ## 执行记录
 
@@ -57,3 +57,4 @@
 - 规范 Markdown 的保存直接返回序列化结果，6000 行专用 <5ms 检查通过；表格边界采用明确类型和公共方法。
 - 应用/Node 类型、ESLint、21 语言目录校验和定向回归通过；Playwright 5 条流程通过。
 - Rust 本机因基线 lockfile 和缺少 llvm-cov 未完成执行；新增测试已加入 Windows runner。CodeScene waived。
+- 已推送四组代码提交至 `alpha`，最终代码为 `0af6ae58d`；原文保真最终重跑 58 项通过，专用性能检查通过。全量运行的 34 个非新增失败已在原始基线逐项复现，另 9 个重叠旧源映射失败已修复。全量覆盖率保持未通过，不声称发布完成。
