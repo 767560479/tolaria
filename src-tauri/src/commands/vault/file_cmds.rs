@@ -7,6 +7,7 @@ use super::boundary::{
     with_boundary, with_existing_path_in_requested_vault, with_existing_paths, with_requested_root,
     with_validated_path, ValidatedPathMode,
 };
+use super::byte_requests::{decode_image_bytes_request, decode_note_bytes_request};
 
 const LOCALIZED_ERROR_PREFIX: &str = "tolaria:i18n-error:";
 const FILE_ACTION_INSPECT_PATH_ERROR_KEY: &str = "fileActions.error.inspectPath";
@@ -226,6 +227,12 @@ pub fn validate_note_content(
 }
 
 #[tauri::command]
+pub async fn save_note_content_bytes(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let (path, content) = decode_note_bytes_request(request.body(), request.headers())?;
+    save_note_content(path, content, None).await
+}
+
+#[tauri::command]
 pub async fn save_note_content(
     path: PathBuf,
     content: String,
@@ -367,6 +374,17 @@ pub fn save_image(
 ) -> Result<String, String> {
     with_image_asset_scope(&app_handle, vault_path.as_path(), |requested_root| {
         vault::save_image(requested_root, &filename, &data)
+    })
+}
+
+#[tauri::command]
+pub fn save_image_bytes(
+    app_handle: tauri::AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<String, String> {
+    let upload = decode_image_bytes_request(request.body(), request.headers())?;
+    with_image_asset_scope(&app_handle, upload.vault_path.as_path(), |requested_root| {
+        vault::save_image_bytes(requested_root, &upload.filename, upload.bytes)
     })
 }
 
@@ -593,6 +611,66 @@ mod tests {
             create_vault_folder(vault.path().to_path_buf(), PathBuf::from("../escape"), None)
                 .unwrap_err();
         assert!(folder_error.contains("Path must stay inside the active vault"));
+    }
+
+    #[test]
+    fn decoded_byte_saves_still_validate_note_paths_against_vault_boundary() {
+        use base64::Engine;
+        use tauri::http::HeaderMap;
+        use tauri::ipc::InvokeBody;
+
+        let root = TempDir::new().unwrap();
+        let outside = TempDir::new().unwrap();
+        let escaped_note = outside.path().join("escaped.md");
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "x-tolaria-note-path",
+            base64::engine::general_purpose::STANDARD
+                .encode(escaped_note.to_str().unwrap())
+                .parse()
+                .unwrap(),
+        );
+        let body = InvokeBody::Raw(b"# Escape".to_vec());
+        let (path, content) = decode_note_bytes_request(&body, &headers).unwrap();
+        let error = with_writable_note_path(path, Some(vault_root(&root)), |validated| {
+            vault::save_note_content(validated, &content)
+        })
+        .unwrap_err();
+
+        assert!(error.contains("Path must stay inside the active vault"));
+        assert!(!escaped_note.exists());
+    }
+
+    #[test]
+    fn decoded_image_bytes_still_require_a_valid_vault_root() {
+        use base64::Engine;
+        use tauri::http::HeaderMap;
+        use tauri::ipc::InvokeBody;
+
+        let dir = TempDir::new().unwrap();
+        let invalid_root = dir.path().join("missing-vault");
+        let mut headers = HeaderMap::new();
+        for (name, value) in [
+            ("x-tolaria-vault-path", invalid_root.to_str().unwrap()),
+            ("x-tolaria-image-filename", "photo.png"),
+        ] {
+            headers.insert(
+                name,
+                base64::engine::general_purpose::STANDARD
+                    .encode(value)
+                    .parse()
+                    .unwrap(),
+            );
+        }
+        let body = InvokeBody::Raw(vec![0x89, b'P', b'N', b'G']);
+        let upload = decode_image_bytes_request(&body, &headers).unwrap();
+        let error = with_requested_root_path(&upload.vault_path, |validated| {
+            vault::save_image_bytes(validated, &upload.filename, upload.bytes)
+        })
+        .unwrap_err();
+
+        assert!(error.contains("Active vault is not available"));
+        assert!(!invalid_root.exists());
     }
 
     #[test]

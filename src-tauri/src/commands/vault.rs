@@ -1,4 +1,5 @@
 mod boundary;
+mod byte_requests;
 mod file_cmds;
 mod frontmatter_cmds;
 mod lifecycle_cmds;

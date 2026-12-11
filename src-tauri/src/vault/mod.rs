@@ -39,7 +39,7 @@ pub use file::{
 pub use folders::{delete_folder, duplicate_folder, move_folder, rename_folder, FolderRenameResult};
 pub use getting_started::{create_getting_started_vault, default_vault_path, vault_exists};
 pub use ignored::{filter_gitignored_entries, filter_gitignored_folders, filter_gitignored_paths};
-pub use image::{copy_image_to_vault, save_image};
+pub use image::{copy_image_to_vault, save_image, save_image_bytes};
 pub use migration::migrate_is_a_to_type;
 pub use picgo_upload::{
     normalize_picgo_server_token, normalize_picgo_server_url, upload_image_bytes_via_picgo,

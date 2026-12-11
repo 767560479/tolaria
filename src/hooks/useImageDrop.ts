@@ -11,6 +11,7 @@ import { trackImageUploadBackend } from '../lib/productAnalytics'
 import type { Settings } from '../types'
 import { cleanupTauriEventListeners } from '../utils/tauriEventCleanup'
 import { attachmentAssetUrlFromPath } from '../utils/vaultAttachments'
+import { encodeIpcHeaders } from '../utils/ipcByteHeaders'
 
 const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif']
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'tiff']
@@ -234,11 +235,12 @@ export async function uploadImageFile(
         return await uploadImageViaPicgo(file, resolvedDestination)
       }
       if (vaultPath) {
-        const base64 = await fileToBase64(file)
-        const savedPath = await invoke<string>('save_image', {
-          vaultPath,
-          filename: file.name,
-          data: base64,
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        const savedPath = await invoke<string>('save_image_bytes', bytes, {
+          headers: encodeIpcHeaders({
+            'x-tolaria-vault-path': vaultPath,
+            'x-tolaria-image-filename': file.name,
+          }),
         })
         trackImageUploadBackend('local')
         return uploadedImageAssetUrl(file, savedPath)
