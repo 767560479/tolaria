@@ -296,7 +296,10 @@ mod tests {
     #[test]
     fn accepts_uppercase_md_extension() {
         let markdown = join_path(&["Notes", "README.MD"]);
-        let payload = parse_open_markdown_from_args(["tolaria", markdown.as_os_str()]);
+        let payload = parse_open_markdown_from_args([
+            OsString::from("tolaria"),
+            markdown.as_os_str().to_os_string(),
+        ]);
         assert_eq!(
             payload.map(|value| value.relative_note),
             Some("README.MD".to_string())
