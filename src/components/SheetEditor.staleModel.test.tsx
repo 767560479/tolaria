@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getIronCalcMock, resetSheetEditorTestState } from './SheetEditor.testUtils'
 import { SheetEditor } from './SheetEditor'
@@ -6,6 +6,18 @@ import { SheetEditor } from './SheetEditor'
 const ironCalcMock = getIronCalcMock()
 const sheetContent = '---\ntype: Sheet\n---\nMetric,January'
 const sheetPath = '/vault/budget.md'
+
+function listenLikeIronCalcResizeHandle(model: { getSelectedSheet: () => number }, signal: AbortSignal): unknown[] {
+  const errors: unknown[] = []
+  document.addEventListener('pointerup', () => {
+    try {
+      model.getSelectedSheet()
+    } catch (error) {
+      errors.push(error)
+    }
+  }, { signal })
+  return errors
+}
 
 function renderSheetEditor() {
   return render(
@@ -61,5 +73,44 @@ describe('SheetEditor stale workbook model recovery', () => {
     } finally {
       warn.mockRestore()
     }
+  })
+
+  it('keeps replaced and closed workbook models usable by lingering IronCalc listeners', async () => {
+    const listeners = new AbortController()
+    const rendered = renderSheetEditor()
+    await screen.findByTestId('ironcalc-workbook')
+    const firstModel = ironCalcMock.state.lastModel
+    if (!firstModel) throw new Error('Expected the first sheet workbook model')
+    const firstModelErrors = listenLikeIronCalcResizeHandle(firstModel, listeners.signal)
+
+    rendered.rerender(
+      <SheetEditor
+        content={'---\ntype: Sheet\n---\nMetric,February'}
+        path="/vault/forecast.md"
+        onContentChange={vi.fn()}
+      />,
+    )
+    await waitFor(() => expect(ironCalcMock.state.modelConstructs).toBe(2))
+    const secondModel = ironCalcMock.state.lastModel
+    if (!secondModel || secondModel === firstModel) throw new Error('Expected a replacement workbook model')
+    const secondModelErrors = listenLikeIronCalcResizeHandle(secondModel, listeners.signal)
+
+    vi.useFakeTimers()
+    try {
+      act(() => {
+        vi.runAllTimers()
+      })
+      rendered.unmount()
+      act(() => {
+        vi.runAllTimers()
+      })
+      fireEvent.pointerUp(document)
+    } finally {
+      listeners.abort()
+      vi.useRealTimers()
+    }
+
+    expect(firstModelErrors).toEqual([])
+    expect(secondModelErrors).toEqual([])
   })
 })
