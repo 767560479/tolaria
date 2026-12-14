@@ -462,7 +462,8 @@
     padding: 0;
     overflow: hidden;
   }
-  body.custom-window-chrome {
+  /* Menu scroll locks reset body padding. Keep the fixed titlebar's space on the app root. */
+  body.custom-window-chrome:not(.ai-workspace-native-window) > #root {
     padding-top: 32px;
   }
   html, body {

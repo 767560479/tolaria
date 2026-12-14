@@ -127,6 +127,32 @@ test('source dialogs validate Mermaid and retain HTML sandboxing', async ({ page
   await expect.poll(() => readNote(page, 'workflow-lab.md')).toContain('Updated HTML')
 })
 
+test('opening H3 section actions keeps the desktop tabs and outline still until a command is chosen', async ({ page }) => {
+  // The browser harness installs its desktop bridge after the startup titlebar check.
+  await page.evaluate(() => document.body.classList.add('custom-window-chrome'))
+  const content = lab + '\n### First detail\n\nOne\n\n### Second detail\n\nTwo\n'
+  const response = await page.request.post('/api/vault/save', { data: { path: noteFile('workflow-lab.md'), content } })
+  expect(response.ok()).toBe(true)
+  await openNote(page, 'Workflow Lab')
+  const outline = page.getByTestId('table-of-contents-panel')
+  const tabs = page.getByTestId('editor-tab-bar')
+  const actions = outline.getByRole('button', { name: 'Section actions' }).last()
+  const headings = page.locator('.bn-editor h3')
+  await expect(outline.getByRole('button', { name: 'Second detail' })).toBeVisible()
+  await actions.hover()
+  const before = [await tabs.boundingBox(), await outline.boundingBox()]
+  await page.mouse.down()
+  const moveUp = page.getByRole('menuitem', { name: 'Move section up' })
+  await expect(moveUp).toBeInViewport()
+  const during = [await tabs.boundingBox(), await outline.boundingBox()]
+  await page.mouse.up()
+  expect(during).toEqual(before)
+  await expect(headings).toHaveText(['First detail', 'Second detail'])
+  await expect(moveUp).toBeInViewport()
+  await moveUp.click()
+  await expect(headings).toHaveText(['Second detail', 'First detail'])
+})
+
 test('outline section handles support pointer dragging', async ({ page }) => {
   await openNote(page, 'Workflow Lab')
   const outline = page.getByTestId('table-of-contents-panel')
