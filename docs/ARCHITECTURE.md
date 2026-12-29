@@ -560,10 +560,12 @@ sequenceDiagram
 flowchart LR
     A["✏️ Editor content changes"] --> S["Rich: 500ms serialize idle\nRaw: 500ms input coalesce"]
     S --> B["useEditorSave\n1.5s disk idle"]
-    B --> E["invoke('save_note_content')"]
+    B --> E["persistContent\nSmall note: JSON\nLarge note: raw UTF-8 bytes"]
     E --> F["💾 Disk write"]
     F --> G["Update tab status indicator"]
 ```
+
+Rich-editor flushes patch the original Markdown through a per-editor, per-path source alignment cache. Raw transactions preserve untouched line endings. Neither derived cache changes the revision ownership of the save queue or the local recovery journal. Local image uploads use raw bytes with separately encoded path/filename headers; PicGo keeps its existing upload route. Native byte commands validate the same vault boundaries as their JSON counterparts (ADR 0187).
 
 ### Git Sync Flow
 

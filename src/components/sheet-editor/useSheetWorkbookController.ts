@@ -79,21 +79,6 @@ function releaseWorkbookModelNow(model: Model | null | undefined): void {
   }
 }
 
-function releaseWorkbookModel(model: Model | null | undefined): void {
-  if (!model) return
-  window.setTimeout(() => {
-    releaseWorkbookModelNow(model)
-  }, 0)
-}
-
-function releaseQueuedWorkbookModels(
-  replacedWorkbookModelsRef: MutableRefObject<Model[]>,
-): void {
-  const replacedModels = replacedWorkbookModelsRef.current
-  replacedWorkbookModelsRef.current = []
-  for (const model of replacedModels) releaseWorkbookModel(model)
-}
-
 function buildCurrentSheetContent({
   current,
   dirtyBodyRowsRef,
@@ -516,7 +501,7 @@ function useReplacedWorkbookRelease(
 ) {
   useEffect(() => {
     if (!workbook) return
-    releaseQueuedWorkbookModels(replacedWorkbookModelsRef)
+    replacedWorkbookModelsRef.current = []
   }, [replacedWorkbookModelsRef, workbook])
 }
 
@@ -543,8 +528,9 @@ function useWorkbookCleanup({
     pendingExternalFormulaCommitRef.current += 1
     serializeCurrentWorkbook(workbookRef.current?.generation)
     cancelScheduledSerialize()
-    releaseQueuedWorkbookModels(replacedWorkbookModelsRef)
-    releaseWorkbookModel(workbookRef.current?.model)
+    // Displayed models may still be referenced by IronCalc's document-level listeners.
+    // Drop our references and let wasm-bindgen finalize them after those listeners release them.
+    replacedWorkbookModelsRef.current = []
     workbookRef.current = null
     resetDirtyTracking(dirtyWorkbookGenerationRef, dirtyBodyRowsRef)
     workbookGenerationRef.current += 1

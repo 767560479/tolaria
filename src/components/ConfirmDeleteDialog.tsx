@@ -39,7 +39,7 @@ function scheduleConfirmButtonFocus(root: ParentNode | null) {
 
 type ConfirmShortcutEvent = Pick<
   KeyboardEvent,
-  'key' | 'defaultPrevented' | 'repeat' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'
+  'key' | 'target' | 'defaultPrevented' | 'repeat' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'
 > & {
   isComposing?: boolean
   nativeEvent?: Pick<KeyboardEvent, 'isComposing'>
@@ -99,6 +99,17 @@ export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({
     onConfirm()
   }, [onConfirm])
 
+  const handleConfirmKey = useCallback((event: ConfirmShortcutEvent & Pick<KeyboardEvent, 'preventDefault'>) => {
+    if (!isConfirmShortcut(event)) return
+
+    event.preventDefault()
+    if (event.target instanceof Element && event.target.closest('[data-confirm-delete-cancel="true"]')) {
+      onCancel()
+      return
+    }
+    handleConfirm()
+  }, [handleConfirm, onCancel])
+
   const handleSubmit = useCallback((event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     handleConfirm()
@@ -110,12 +121,7 @@ export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({
     }
 
     const handleWindowKeyDown = (event: KeyboardEvent) => {
-      if (!isConfirmShortcut(event)) {
-        return
-      }
-
-      event.preventDefault()
-      handleConfirm()
+      handleConfirmKey(event)
     }
 
     window.addEventListener('keydown', handleWindowKeyDown, true)
@@ -123,16 +129,11 @@ export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({
     return () => {
       window.removeEventListener('keydown', handleWindowKeyDown, true)
     }
-  }, [handleConfirm, open])
+  }, [handleConfirmKey, open])
 
   const handleKeyDown = useCallback((event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (!isConfirmShortcut(event)) {
-      return
-    }
-
-    event.preventDefault()
-    handleConfirm()
-  }, [handleConfirm])
+    handleConfirmKey(event)
+  }, [handleConfirmKey])
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => { if (!isOpen) onCancel() }}>
@@ -185,7 +186,6 @@ export const ConfirmDeleteDialog = memo(function ConfirmDeleteDialog({
                 cancelFocusIsIntentionalRef.current = true
               }}
               data-confirm-delete-cancel="true"
-              tabIndex={-1}
             >
               Cancel
             </Button>

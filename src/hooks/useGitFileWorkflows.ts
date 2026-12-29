@@ -6,6 +6,7 @@ import { extractDeletedContentFromDiff } from '../components/note-list/noteListU
 import type { CommitDiffRequest } from './useDiffMode'
 import type { GitCommit, ModifiedFile, SidebarSelection, VaultEntry } from '../types'
 import { filenameStemToTitle } from '../utils/noteTitle'
+import { joinVaultPath, notePathsMatch } from '../utils/notePathIdentity'
 import { vaultPathForEntry } from '../utils/workspaces'
 
 type AppTab = {
@@ -187,8 +188,9 @@ function usePulseNoteOpen({
   queuePendingDiff: (path: string, commitHash?: string) => void
 }) {
   return useCallback((relativePath: string, commitHash?: string) => {
-    const fullPath = `${historyRepositoryPath}/${relativePath}`
+    const fullPath = joinVaultPath(historyRepositoryPath, relativePath)
     const entry = entriesByPath.get(fullPath) ?? entriesByPath.get(relativePath)
+      ?? [...entriesByPath.values()].find((candidate) => notePathsMatch(candidate.path, fullPath))
 
     if (commitHash) {
       const targetPath = entry?.path ?? fullPath

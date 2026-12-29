@@ -618,12 +618,47 @@ function withExpandedActionMeasurement<T>(
   }
 }
 
+const BREADCRUMB_MUTATIONS: MutationObserverInit = {
+  attributeFilter: ['class', 'hidden', 'style'],
+  characterData: true,
+  childList: true,
+  subtree: true,
+}
+
+interface BreadcrumbElements {
+  bar: HTMLDivElement
+  title: HTMLDivElement
+  actions: HTMLDivElement
+}
+
+function observeBreadcrumbResizes(elements: BreadcrumbElements, onChange: () => void): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => {}
+  const observer = new ResizeObserver(onChange)
+  for (const element of Object.values(elements)) observer.observe(element)
+  return () => observer.disconnect()
+}
+
+function observeBreadcrumbChanges(elements: BreadcrumbElements, onChange: () => void) {
+  const disconnectResizes = observeBreadcrumbResizes(elements, onChange)
+  const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(onChange)
+  observer?.observe(elements.title, BREADCRUMB_MUTATIONS)
+  observer?.observe(elements.actions, BREADCRUMB_MUTATIONS)
+  return {
+    disconnect: () => { disconnectResizes(); observer?.disconnect() },
+    // Cloning the title for measurement must not schedule another measurement.
+    discardPending: () => { observer?.takeRecords() },
+  }
+}
+
 function useBreadcrumbOverflow(
   titleRef: React.RefObject<HTMLDivElement | null>,
   actionsRef: React.RefObject<HTMLDivElement | null>,
 ) {
   const [collapsed, setCollapsed] = useState(false)
+  const collapsedRef = useRef(collapsed)
   const expandedActionsWidthRef = useRef(0)
+
+  useLayoutEffect(() => { collapsedRef.current = collapsed }, [collapsed])
 
   useLayoutEffect(() => {
     const title = titleRef.current
@@ -633,11 +668,12 @@ function useBreadcrumbOverflow(
 
     let frame = 0
     const measure = () => {
-      const nextCollapsed = withExpandedActionMeasurement(actions, collapsed, () => {
+      const nextCollapsed = withExpandedActionMeasurement(actions, collapsedRef.current, () => {
         const expandedActionsWidth = actions.scrollWidth || expandedActionsWidthRef.current
         expandedActionsWidthRef.current = expandedActionsWidth
         return shouldCollapseBreadcrumbOverflow(title, actions, expandedActionsWidth)
       })
+      observers.discardPending()
       setCollapsed((current) => current === nextCollapsed ? current : nextCollapsed)
     }
     const scheduleMeasure = () => {
@@ -645,21 +681,14 @@ function useBreadcrumbOverflow(
       frame = requestAnimationFrame(measure)
     }
 
+    const observers = observeBreadcrumbChanges({ bar, title, actions }, scheduleMeasure)
     scheduleMeasure()
-    if (typeof ResizeObserver === 'undefined') {
-      return () => cancelAnimationFrame(frame)
-    }
-
-    const resizeObserver = new ResizeObserver(scheduleMeasure)
-    resizeObserver.observe(bar)
-    resizeObserver.observe(title)
-    resizeObserver.observe(actions)
 
     return () => {
       cancelAnimationFrame(frame)
-      resizeObserver.disconnect()
+      observers.disconnect()
     }
-  })
+  }, [titleRef, actionsRef])
 
   return collapsed
 }
@@ -1187,10 +1216,11 @@ export const BreadcrumbBar = memo(function BreadcrumbBar({
   onRenameFilename,
   ...actionProps
 }: BreadcrumbBarProps) {
-  type DragRegionResult = ReturnType<typeof useDragRegion<HTMLDivElement>> & {
+  const dragRegion = useDragRegion<HTMLDivElement>()
+  type DragRegionResult = typeof dragRegion & {
     dragRegionRef?: React.RefObject<HTMLDivElement | null>
   }
-  const { dragRegionRef, onMouseDown } = useDragRegion<HTMLDivElement>() as DragRegionResult
+  const { dragRegionRef, onMouseDown } = dragRegion as DragRegionResult
   const fallbackDragRegionRef = useRef<HTMLDivElement>(null)
   const breadcrumbDragRegionRef = dragRegionRef ?? fallbackDragRegionRef
   const actionsRef = useRef<HTMLDivElement | null>(null)

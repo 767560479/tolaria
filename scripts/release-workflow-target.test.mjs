@@ -4,6 +4,10 @@ import test from 'node:test'
 
 const workflow = readFileSync('.github/workflows/release.yml', 'utf8')
 
+test('release supports explicitly requested manual builds', () => {
+  assert.match(workflow, /^on:\s*\n\s+workflow_dispatch:\s*$/m)
+})
+
 test('release tags identify the commit used to build the Windows installer', () => {
   const publisher = workflow.split('      - name: Publish GitHub Release')[1]
   assert.ok(publisher, 'The Windows release publisher must be present')

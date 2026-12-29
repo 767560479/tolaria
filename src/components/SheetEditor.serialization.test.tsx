@@ -133,7 +133,7 @@ describe('SheetEditor serialization', () => {
     await expectNoSaveOnUnmount('---\n_display: sheet\n---\nMetric,January,,\nRevenue,1200,,')
   })
 
-  it('keeps a replaced workbook model alive until the replacement can commit', async () => {
+  it('keeps replaced workbook models usable after the replacement commits', async () => {
     const rendered = await renderLoadedSheet('---\n_display: sheet\n---\nMetric,January')
     const firstModel = ironCalcMock.state.lastModel
     expect(firstModel).not.toBeNull()
@@ -159,8 +159,8 @@ describe('SheetEditor serialization', () => {
       vi.runOnlyPendingTimers()
     })
 
-    expect(ironCalcMock.state.freedModels.has(firstModel!)).toBe(true)
-    expect(() => firstModel?.getSelectedSheet()).toThrow('null pointer passed to rust')
+    expect(ironCalcMock.state.freedModels.has(firstModel!)).toBe(false)
+    expect(firstModel?.getSelectedSheet()).toBe(0)
   })
 
   it('keeps the displayed workbook model alive while its replacement is suspended', async () => {
@@ -211,31 +211,23 @@ describe('SheetEditor serialization', () => {
     act(() => {
       vi.runOnlyPendingTimers()
     })
-    expect(ironCalcMock.state.freedModels.has(firstModel)).toBe(true)
+    expect(ironCalcMock.state.freedModels.has(firstModel)).toBe(false)
   })
 
-  it('does not surface workbook release failures when a stale model is already freed', async () => {
+  it('does not manually free the displayed workbook model on unmount', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { unmount } = await renderLoadedSheet('---\n_display: sheet\n---\nMetric,January')
     const model = ironCalcMock.state.lastModel
     expect(model).not.toBeNull()
-    vi.spyOn(model!, 'free').mockImplementation(() => {
-      throw new Error('null pointer passed to rust')
-    })
+    const free = vi.spyOn(model!, 'free')
 
     vi.useFakeTimers()
     try {
       unmount()
 
-      expect(() => {
-        act(() => {
-          vi.runOnlyPendingTimers()
-        })
-      }).not.toThrow()
-      expect(warn).toHaveBeenCalledWith(
-        '[sheet-editor] Failed to release workbook model:',
-        expect.any(Error),
-      )
+      act(() => vi.runOnlyPendingTimers())
+      expect(free).not.toHaveBeenCalled()
+      expect(model?.getSelectedSheet()).toBe(0)
     } finally {
       vi.useRealTimers()
       warn.mockRestore()

@@ -82,6 +82,10 @@ function createDragEvent(type: string, files: File[], opts?: { relatedTarget?: E
 }
 
 describe('uploadImageFile', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  afterEach(() => { tauriMode = false })
+
   it('returns a data URL in browser mode', async () => {
     const blob = new Blob(['fake-image-data'], { type: 'image/png' })
     const file = new File([blob], 'test.png', { type: 'image/png' })
@@ -90,7 +94,7 @@ describe('uploadImageFile', () => {
     expect(url).toMatch(/^data:image\/png;base64,/)
   })
 
-  it('passes file to Tauri save_image in Tauri mode', async () => {
+  it('passes image bytes to Tauri with Unicode-safe path and filename headers', async () => {
     tauriMode = true
 
     const { invoke, convertFileSrc } = await import('@tauri-apps/api/core')
@@ -98,7 +102,7 @@ describe('uploadImageFile', () => {
       if (cmd === 'get_settings') {
         return { picgo_server_url: null, picgo_server_token: null }
       }
-      if (cmd === 'save_image') {
+      if (cmd === 'save_image_bytes') {
         return '/vault/attachments/123-test.png'
       }
       throw new Error(`Unexpected command: ${cmd}`)
@@ -106,13 +110,14 @@ describe('uploadImageFile', () => {
     vi.mocked(convertFileSrc).mockReturnValue('asset://localhost/vault/attachments/123-test.png')
 
     const blob = new Blob([new Uint8Array([0x89, 0x50])], { type: 'image/png' })
-    const file = new File([blob], 'test.png', { type: 'image/png' })
+    const file = new File([blob], '写真 🖼.png', { type: 'image/png' })
 
-    const url = await uploadImageFile(file, '/vault')
-    expect(invoke).toHaveBeenCalledWith('save_image', {
-      vaultPath: '/vault',
-      filename: 'test.png',
-      data: expect.any(String),
+    const url = await uploadImageFile(file, '/vault/日本')
+    expect(invoke).toHaveBeenCalledWith('save_image_bytes', new Uint8Array([0x89, 0x50]), {
+      headers: {
+        'x-tolaria-vault-path': 'L3ZhdWx0L+aXpeacrA==',
+        'x-tolaria-image-filename': '5YaZ55yfIPCflrwucG5n',
+      },
     })
     expect(url).toBe('asset://localhost/vault/attachments/123-test.png')
 
@@ -142,8 +147,47 @@ describe('uploadImageFile', () => {
       filename: 'pic.png',
       data: expect.any(String),
     })
+    const { trackImageUploadBackend } = await import('../lib/productAnalytics')
+    expect(trackImageUploadBackend).toHaveBeenCalledWith('picgo')
 
     tauriMode = false
+  })
+
+  it('keeps large image data out of base64 headers and records the local backend', async () => {
+    tauriMode = true
+    const { invoke } = await import('@tauri-apps/api/core')
+    vi.mocked(invoke).mockResolvedValue('/vault/attachments/large.png')
+    const image = new Uint8Array(8 * 1024 * 1024)
+    image.set([0x89, 0x50, 0, 0xff])
+    const file = new File([image], 'large.png', { type: 'image/png' })
+    const base64 = vi.spyOn(globalThis, 'btoa')
+    try {
+      await uploadImageFile(file, '/vault', {})
+      const [command, body] = vi.mocked(invoke).mock.calls[0]
+      expect(command).toBe('save_image_bytes')
+      expect(ArrayBuffer.isView(body)).toBe(true)
+      const bytes = body as Uint8Array
+      expect(bytes.byteLength).toBe(image.byteLength)
+      expect(Array.from(bytes.slice(0, 4))).toEqual([0x89, 0x50, 0, 0xff])
+      expect(base64).toHaveBeenCalledTimes(2)
+      expect(base64.mock.calls.every(([value]) => value.length < 100)).toBe(true)
+      const { trackImageUploadBackend } = await import('../lib/productAnalytics')
+      expect(trackImageUploadBackend).toHaveBeenCalledWith('local')
+    } finally {
+      base64.mockRestore()
+    }
+  })
+
+  it('propagates local byte write failures without retrying the JSON image command', async () => {
+    tauriMode = true
+    const { invoke } = await import('@tauri-apps/api/core')
+    vi.mocked(invoke).mockRejectedValue(new Error('Disk full'))
+    await expect(uploadImageFile(new File(['data'], 'photo.png'), '/vault', {}))
+      .rejects.toThrow('Disk full')
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(invoke).mock.calls[0][0]).toBe('save_image_bytes')
+    const { trackImageUploadBackend } = await import('../lib/productAnalytics')
+    expect(trackImageUploadBackend).not.toHaveBeenCalled()
   })
 
   it('does not fall back to local attachments when PicGo upload fails', async () => {
@@ -157,7 +201,7 @@ describe('uploadImageFile', () => {
         picgoServerUrl: 'http://127.0.0.1:36677/upload',
       }),
     ).rejects.toThrow('PicGo upload failed: denied')
-    expect(invoke).not.toHaveBeenCalledWith('save_image', expect.anything())
+    expect(invoke).not.toHaveBeenCalledWith('save_image_bytes', expect.anything(), expect.anything())
 
     tauriMode = false
   })
@@ -173,7 +217,7 @@ describe('uploadImageFile', () => {
       if (cmd === 'get_settings') {
         return { picgo_server_url: null, picgo_server_token: null }
       }
-      if (cmd === 'save_image') {
+      if (cmd === 'save_image_bytes') {
         return '/vault/attachments/123-test.png'
       }
       throw new Error(`Unexpected command: ${cmd}`)
@@ -185,7 +229,7 @@ describe('uploadImageFile', () => {
     try {
       const file = new File(['data'], 'test.png', { type: 'image/png' })
 
-      await expect(uploadImageFile(file, '/vault')).resolves.toEqual({
+      await expect(uploadImageFile(file, '/vault', {})).resolves.toEqual({
         props: { name: 'test.png', url: '' },
       })
       expect(warn).toHaveBeenCalledWith(
@@ -230,7 +274,7 @@ describe('uploadImageFile', () => {
     try {
       const file = new File(['data'], 'protected.png', { type: 'image/png' })
 
-      await expect(uploadImageFile(file, '/vault')).resolves.toEqual({
+      await expect(uploadImageFile(file, '/vault', {})).resolves.toEqual({
         props: { name: 'protected.png', url: '' },
       })
       expect(invoke).not.toHaveBeenCalled()
@@ -325,8 +369,14 @@ describe('useImageDrop', () => {
 describe('useImageDrop — Tauri native drag-drop', () => {
   let container: HTMLDivElement
 
-  beforeEach(() => {
+  beforeEach(async () => {
     tauriMode = true
+    const { invoke } = await import('@tauri-apps/api/core')
+    vi.mocked(invoke).mockReset().mockImplementation(async (command: string) => {
+      if (command === 'get_settings') return { picgo_server_url: null, picgo_server_token: null }
+      if (command === 'copy_image_to_vault') return '/vault/attachments/photo.png'
+      throw new Error(`Unexpected command: ${command}`)
+    })
     nativeDropUnlisten = () => {
       capturedDragDropHandler = undefined
     }

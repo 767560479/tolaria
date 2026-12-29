@@ -51,6 +51,15 @@ describe('useSaveNote', () => {
     expect(updateContent).toHaveBeenCalledWith('/test/b.md', 'content B')
   })
 
+  it('keeps the browser save path for large content', async () => {
+    const content = '中'.repeat(256 * 1024 + 1)
+    const { result } = renderHook(() => useSaveNote(updateContent))
+    await result.current.saveNote('/test/large.md', content)
+    expect(mockInvokeFn).toHaveBeenCalledWith('save_note_content', {
+      path: '/test/large.md', content,
+    })
+  })
+
   it('refreshes the note-open cache so tab swaps keep the just-saved content', async () => {
     const { result } = renderHook(() => useSaveNote(updateContent))
 

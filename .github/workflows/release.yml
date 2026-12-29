@@ -1,6 +1,7 @@
 name: Release (Windows)
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - alpha
@@ -209,6 +210,18 @@ jobs:
           (Get-Content "src-tauri/Cargo.toml") `
             -replace '^version = ".*"$', "version = `"$version`"" `
             | Set-Content "src-tauri/Cargo.toml"
+
+      - name: Test raw content transport and vault boundaries
+        shell: bash
+        run: |
+          for filter in \
+            'byte_requests::tests' \
+            'decoded_byte_saves_still_validate_note_paths_against_vault_boundary' \
+            'decoded_image_bytes_still_require_a_valid_vault_root' \
+            'vault::image::tests'
+          do
+            cargo test --manifest-path src-tauri/Cargo.toml --lib "$filter"
+          done
 
       - name: Test AI provider protocols
         shell: pwsh

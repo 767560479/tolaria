@@ -45,6 +45,7 @@ type MarkdownHref = string
 type MarkdownLine = string
 type MarkdownSourceText = string
 type MarkdownToken = string
+type InlineDelimiterCache = Map<MarkdownToken, LineIndex>
 
 interface ParserState {
   fallbackReason: string | null
@@ -150,17 +151,27 @@ function isEscaped(text: InlineMarkdownText, index: LineIndex): boolean {
   return slashCount % 2 === 1
 }
 
-function findUnescaped(text: InlineMarkdownText, needle: MarkdownToken, from: LineIndex): LineIndex {
+function findUnescaped(
+  text: InlineMarkdownText,
+  needle: MarkdownToken,
+  from: LineIndex,
+  cache: InlineDelimiterCache,
+): LineIndex {
+  // Searches advance within this parse call. A later opener can reuse a
+  // closing delimiter ahead of it, or a known missing delimiter.
+  const cached = cache.get(needle)
+  if (cached !== undefined && (cached === -1 || cached >= from)) return cached
   let index = text.indexOf(needle, from)
   while (index !== -1 && isEscaped(text, index)) index = text.indexOf(needle, index + needle.length)
+  cache.set(needle, index)
   return index
 }
 
-function markdownLinkBounds(text: InlineMarkdownText, index: LineIndex): { hrefEnd: LineIndex; labelEnd: LineIndex } | null {
+function markdownLinkBounds(text: InlineMarkdownText, index: LineIndex, cache: InlineDelimiterCache): { hrefEnd: LineIndex; labelEnd: LineIndex } | null {
   if (text.charAt(index) !== '[' || isEscaped(text, index)) return null
-  const labelEnd = findUnescaped(text, ']', index + 1)
+  const labelEnd = findUnescaped(text, ']', index + 1, cache)
   if (labelEnd === -1 || text.charAt(labelEnd + 1) !== '(') return null
-  const hrefEnd = findUnescaped(text, ')', labelEnd + 2)
+  const hrefEnd = findUnescaped(text, ')', labelEnd + 2, cache)
   return hrefEnd === -1 ? null : { hrefEnd, labelEnd }
 }
 
@@ -174,8 +185,8 @@ function normalizedMarkdownLinkHref(href: MarkdownHref): MarkdownHref {
   return href.startsWith('<') && href.endsWith('>') ? href.slice(1, -1) : href
 }
 
-function readLinkAt(text: InlineMarkdownText, index: LineIndex): InlineLink | null {
-  const bounds = markdownLinkBounds(text, index)
+function readLinkAt(text: InlineMarkdownText, index: LineIndex, cache: InlineDelimiterCache): InlineLink | null {
+  const bounds = markdownLinkBounds(text, index, cache)
   if (!bounds) return null
 
   const href = text.slice(bounds.labelEnd + 2, bounds.hrefEnd).trim()
@@ -191,6 +202,8 @@ function parseInline(text: InlineMarkdownText, styles: TextStyles = {}): InlineI
   if (isDurableMarkdownToken(text)) return [textItem(text, styles)]
 
   const items: InlineItem[] = []
+  const delimiters: InlineDelimiterCache = new Map()
+  const markers = /[\\[`*_~@]/gu
   let index = 0
 
   while (index < text.length) {
@@ -201,7 +214,7 @@ function parseInline(text: InlineMarkdownText, styles: TextStyles = {}): InlineI
       continue
     }
 
-    const link = readLinkAt(text, index)
+    const link = readLinkAt(text, index, delimiters)
     if (link) {
       items.push({
         type: 'link',
@@ -213,7 +226,7 @@ function parseInline(text: InlineMarkdownText, styles: TextStyles = {}): InlineI
     }
 
     const codeEnd = text.charAt(index) === '`' && !isEscaped(text, index)
-      ? findUnescaped(text, '`', index + 1)
+      ? findUnescaped(text, '`', index + 1, delimiters)
       : -1
     if (codeEnd !== -1) {
       appendText(items, text.slice(index + 1, codeEnd), { ...styles, code: true })
@@ -223,7 +236,7 @@ function parseInline(text: InlineMarkdownText, styles: TextStyles = {}): InlineI
 
     const marker = nextStyleMarker(text, index)
     if (marker) {
-      const end = findUnescaped(text, marker.token, index + marker.token.length)
+      const end = findUnescaped(text, marker.token, index + marker.token.length, delimiters)
       if (end !== -1) {
         const inner = text.slice(index + marker.token.length, end)
         items.push(...parseInline(inner, { ...styles, [marker.style]: true }))
@@ -232,8 +245,16 @@ function parseInline(text: InlineMarkdownText, styles: TextStyles = {}): InlineI
       }
     }
 
-    appendText(items, text.charAt(index) === '\\' ? text.charAt(index + 1) || '\\' : text.charAt(index), styles)
-    index += text.charAt(index) === '\\' && index + 1 < text.length ? 2 : 1
+    if (text.charAt(index) === '\\') {
+      appendText(items, text.charAt(index + 1) || '\\', styles)
+      index += index + 1 < text.length ? 2 : 1
+    } else {
+      markers.lastIndex = index + 1
+      const nextMarker = markers.exec(text)?.index ?? -1
+      const end = nextMarker === -1 ? text.length : nextMarker
+      appendText(items, text.slice(index, end), styles)
+      index = end
+    }
   }
 
   return items

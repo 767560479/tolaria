@@ -8,6 +8,9 @@ const PLURAL_OVERRIDES: Record<string, string> = {
 }
 
 export function pluralizeType(type: string): string {
+  const lastCharacter = Array.from(type).at(-1)
+  if (!lastCharacter || !/\p{Script=Latin}/u.test(lastCharacter) || !/\p{Letter}/u.test(lastCharacter)) return type
+
   const override = Reflect.get(PLURAL_OVERRIDES, type) as string | undefined
   if (override) return override
   if (type.endsWith('s') || type.endsWith('x') || type.endsWith('ch') || type.endsWith('sh')) return `${type}es`

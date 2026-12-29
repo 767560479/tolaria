@@ -1,4 +1,5 @@
 import { trackEvent } from '../lib/telemetry'
+import { isEditingSurfaceFocused } from '../utils/editingSurfaceFocus'
 import {
   APP_COMMAND_IDS,
   executeAppCommand,
@@ -63,8 +64,10 @@ function shouldFocusedTextOwnCommand(commandId: AppCommandId, key: string): bool
 }
 
 function handleFocusedTextCommand(event: KeyboardEvent, commandId: AppCommandId): boolean {
-  if (!isTextInputFocused()) return false
-  if (!shouldFocusedTextOwnCommand(commandId, event.key)) return false
+  const textOwnsCommand = isTextInputFocused() && shouldFocusedTextOwnCommand(commandId, event.key)
+  const surfaceOwnsCommand = isEditingSurfaceFocused()
+    && (TEXT_EDITING_KEYS.has(event.key) || commandId === APP_COMMAND_IDS.noteToggleOrganized)
+  if (!textOwnsCommand && !surfaceOwnsCommand) return false
   recordSuppressedShortcutCommand(commandId, 'renderer-keyboard')
   return true
 }

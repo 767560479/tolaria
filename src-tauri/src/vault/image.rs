@@ -39,12 +39,16 @@ pub(super) fn prepare_attachment_path(
 pub fn save_image(vault_path: &str, filename: &str, data: &str) -> Result<String, String> {
     use base64::Engine;
 
-    let target_path = prepare_attachment_path(vault_path, filename)?;
-
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data)
         .map_err(|e| format!("Invalid base64 data: {}", e))?;
 
+    save_image_bytes(vault_path, filename, &bytes)
+}
+
+/// Save raw image bytes without the base64/JSON expansion used by legacy callers.
+pub fn save_image_bytes(vault_path: &str, filename: &str, bytes: &[u8]) -> Result<String, String> {
+    let target_path = prepare_attachment_path(vault_path, filename)?;
     fs::write(&target_path, bytes).map_err(|e| format!("Failed to write image: {}", e))?;
 
     Ok(target_path.to_string_lossy().to_string())
@@ -114,6 +118,18 @@ mod tests {
 
         let content = fs::read(&saved_path).unwrap();
         assert_eq!(content, b"fake image data");
+    }
+
+    #[test]
+    fn raw_image_bytes_preserve_binary_content_and_unicode_filename() {
+        let dir = TempDir::new().unwrap();
+        let bytes = [0x89, b'P', b'N', b'G', 0x00, 0xff];
+        let saved_path =
+            save_image_bytes(dir.path().to_str().unwrap(), "写真.png", &bytes).unwrap();
+
+        assert_eq!(fs::read(&saved_path).unwrap(), bytes);
+        assert!(Path::new(&saved_path).starts_with(dir.path().join("attachments")));
+        assert!(saved_path.ends_with("写真.png"));
     }
 
     #[test]
